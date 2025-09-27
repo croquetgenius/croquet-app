@@ -4,22 +4,20 @@ import { z } from "zod";
 // Double diamond stacked vertically with shared vertex at center
 // Course: Start → 1 → 2 → 3 → 4 → 5 → 6 → 7 → Top → 7 → 6 → 8 → 4 → 9 → 2 → 1 → Start
 const STANDARD_9_WICKET_LAYOUT = [
-  // Bottom diamond: wickets 2, 3, 4, 9 forming regular diamond
-  { wicket: 1, x: 50, y: 80, type: "wicket" as const }, // First wicket vertically aligned in front of bottom stake
-  { wicket: 2, x: 50, y: 70, type: "wicket" as const }, // Top vertex of bottom diamond
-  { wicket: 3, x: 65, y: 55, type: "wicket" as const }, // Right vertex of bottom diamond
-  { wicket: 4, x: 50, y: 45, type: "wicket" as const }, // Top vertex of top diamond / connecting point between diamonds
-  { wicket: 9, x: 35, y: 55, type: "wicket" as const }, // Left vertex of bottom diamond
-  
-  // Top diamond: wickets 4, 5, 6, 8 forming regular diamond (center at 50,30) with 15-unit offsets like bottom diamond
-  { wicket: 5, x: 65, y: 30, type: "wicket" as const }, // Right vertex of top diamond (15 units right)
-  { wicket: 6, x: 50, y: 30, type: "wicket" as const }, // Bottom vertex of top diamond - 20 units below top stake (same offset as wicket 2)
-  { wicket: 7, x: 50, y: 20, type: "wicket" as const }, // Second wicket - 10 units below top stake (same offset as wicket 1)
-  { wicket: 8, x: 35, y: 30, type: "wicket" as const }, // Left vertex of top diamond (15 units left)
+  // Positioned exactly per user's step-by-step instructions
+  { wicket: 1, x: 50, y: 85, type: "wicket" as const }, // 5 units above bottom stake
+  { wicket: 2, x: 50, y: 80, type: "wicket" as const }, // 5 units above button 1
+  { wicket: 3, x: 65, y: 65, type: "wicket" as const }, // 15 units right and 15 units up from button 2
+  { wicket: 4, x: 50, y: 50, type: "wicket" as const }, // 15 units left and 15 units up from button 3 (shared center vertex)
+  { wicket: 5, x: 65, y: 35, type: "wicket" as const }, // 15 units right and 15 units up from button 4
+  { wicket: 6, x: 50, y: 20, type: "wicket" as const }, // 15 units left and 15 units up from button 5
+  { wicket: 7, x: 50, y: 15, type: "wicket" as const }, // 5 units above button 6
+  { wicket: 8, x: 35, y: 35, type: "wicket" as const }, // 15 units down and 15 units left from button 6
+  { wicket: 9, x: 35, y: 65, type: "wicket" as const }, // 15 units down and 15 units left from button 4
   
   // Stakes at boundary positions
   { wicket: 0, x: 50, y: 90, type: "stake" as const }, // Starting stake (bottom)
-  { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top)
+  { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top) - 5 units above button 7
 ];
 
 // Croquet Game Data Model
