@@ -19,8 +19,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Croquet game routes (protected - require authentication)
-  app.get("/api/matches", isAuthenticated, async (req, res) => {
+  // Croquet game routes (accessible to all users)
+  app.get("/api/matches", async (req, res) => {
     try {
       const matches = await storage.getAllMatches();
       res.json(matches);
@@ -30,7 +30,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/matches/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/matches/:id", async (req, res) => {
     try {
       const match = await storage.getMatch(req.params.id);
       if (!match) {

@@ -324,41 +324,43 @@ export default function CroquetGame() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-4 max-w-6xl">
-        {/* User Profile Header */}
-        <div className="flex items-center justify-between mb-6 p-4 bg-card rounded-lg border">
-          <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage 
-                src={user?.profileImageUrl || ""} 
-                alt={user?.firstName || "User"} 
-                style={{ objectFit: 'cover' }}
-              />
-              <AvatarFallback>
-                {user?.firstName?.[0] || user?.email?.[0] || 'U'}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <div className="font-medium" data-testid="user-name-display">
-                {user?.firstName || user?.lastName 
-                  ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
-                  : user?.email || 'User'
-                }
-              </div>
-              <div className="text-sm text-muted-foreground" data-testid="user-email-display">
-                {user?.email}
+        {/* User Profile Header - Only show if authenticated */}
+        {user && (
+          <div className="flex items-center justify-between mb-6 p-4 bg-card rounded-lg border">
+            <div className="flex items-center gap-3">
+              <Avatar>
+                <AvatarImage 
+                  src={user?.profileImageUrl || ""} 
+                  alt={user?.firstName || "User"} 
+                  style={{ objectFit: 'cover' }}
+                />
+                <AvatarFallback>
+                  {user?.firstName?.[0] || user?.email?.[0] || 'U'}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <div className="font-medium" data-testid="user-name-display">
+                  {user?.firstName || user?.lastName 
+                    ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
+                    : user?.email || 'User'
+                  }
+                </div>
+                <div className="text-sm text-muted-foreground" data-testid="user-email-display">
+                  {user?.email}
+                </div>
               </div>
             </div>
+            <Button 
+              variant="outline" 
+              onClick={handleLogout}
+              className="flex items-center gap-2"
+              data-testid="button-logout"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out
+            </Button>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={handleLogout}
-            className="flex items-center gap-2"
-            data-testid="button-logout"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </Button>
-        </div>
+        )}
 
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-croquet-wicket mb-2">
@@ -609,6 +611,64 @@ export default function CroquetGame() {
                           )}
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Authentication Section */}
+                <div className="space-y-2 border-t pt-4">
+                  <div className="text-sm font-medium">Account</div>
+                  {user ? (
+                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="w-8 h-8">
+                          <AvatarImage 
+                            src={user.profileImageUrl || ""} 
+                            alt={user.firstName || "User"} 
+                            style={{ objectFit: 'cover' }}
+                          />
+                          <AvatarFallback className="text-xs">
+                            {user.firstName?.[0] || user.email?.[0] || 'U'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="text-sm font-medium">
+                            {user.firstName || user.lastName 
+                              ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
+                              : user.email || 'User'
+                            }
+                          </div>
+                          <div className="text-xs text-muted-foreground">Signed in</div>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={handleLogout}
+                        data-testid="button-logout-settings"
+                      >
+                        <LogOut className="w-3 h-3 mr-1" />
+                        Sign Out
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="p-3 bg-muted/50 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium">Not signed in</div>
+                          <div className="text-xs text-muted-foreground">
+                            Sign in to save your progress and access additional features
+                          </div>
+                        </div>
+                        <Button 
+                          variant="default" 
+                          size="sm"
+                          onClick={() => window.location.href = "/api/login"}
+                          data-testid="button-login-settings"
+                        >
+                          Sign In
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </div>

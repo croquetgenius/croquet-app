@@ -65,19 +65,10 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
 }
 
 function Router() {
-  // From Replit Auth integration blueprint
-  const { isAuthenticated, isLoading } = useAuth();
-
   return (
     <Switch>
-      {isLoading || !isAuthenticated ? (
-        <Route path="/" component={Landing} />
-      ) : (
-        <>
-          {/* Main croquet game - authenticated users only */}
-          <Route path="/" component={CroquetGame} />
-        </>
-      )}
+      {/* Main croquet game - accessible to everyone */}
+      <Route path="/" component={CroquetGame} />
       
       {/* Spectator view for shared matches - accessible to all */}
       <Route path="/spectate/:shareCode" component={SpectatorViewWrapper} />
