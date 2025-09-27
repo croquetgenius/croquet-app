@@ -32,7 +32,7 @@ export default function CroquetField({
   };
 
   return (
-    <div className="relative w-full h-[800px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg p-4">
+    <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg p-4">
       {/* Field boundary */}
       <div className="absolute inset-2 border border-croquet-boundary/50 rounded-md" />
       
