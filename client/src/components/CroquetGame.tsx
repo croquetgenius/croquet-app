@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun } from "lucide-react";
-import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch } from "@shared/schema";
+import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch, createDefaultBalls, calculatePlayerScore, isPlayerFinished } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -17,6 +17,57 @@ import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
 import MatchShare from "./MatchShare";
 import ColorPicker from "./ColorPicker";
+
+// Migration functions to convert old wicket-based players to new 16-point ball system
+const migratePlayerToNewFormat = (player: any): Player => {
+  // Check if player already has the new format
+  if (player.balls && player.score !== undefined) {
+    return player as Player;
+  }
+
+  // Convert old format (wicket: 1-9) to new format (balls with positions)
+  const oldWicket = player.wicket || 1;
+  const isOldFinished = player.isFinished || false;
+  
+  // Create balls based on old wicket position
+  // For simplicity: distribute the old wicket progress across two balls
+  const balls = createDefaultBalls();
+  const totalScore = isOldFinished ? 16 : Math.min(oldWicket * 2, 16); // Approximate conversion
+  
+  // Distribute score between two balls
+  balls[0].currentPosition = Math.min(totalScore, 8);
+  balls[1].currentPosition = Math.max(0, totalScore - 8);
+  
+  // Mark as pegged out if originally finished
+  if (isOldFinished) {
+    balls[0].isPeggedOut = true;
+    balls[1].isPeggedOut = true;
+  }
+
+  // Migrate deadOn from player level to first ball (simplified)
+  if (player.deadOn) {
+    balls[0].deadOn = player.deadOn;
+  }
+
+  return {
+    id: player.id,
+    name: player.name,
+    color: player.color,
+    balls,
+    score: totalScore,
+    isFinished: isOldFinished
+  };
+};
+
+const migrateMatchToNewFormat = (match: Match): Match => {
+  return {
+    ...match,
+    game: {
+      ...match.game,
+      players: match.game.players.map(migratePlayerToNewFormat)
+    }
+  };
+};
 
 export default function CroquetGame() {
   // Get user authentication info
@@ -256,9 +307,9 @@ export default function CroquetGame() {
         id: Date.now().toString(),
         name: newPlayerName.trim(),
         color: finalColor,
-        wicket: 1,
-        isFinished: false,
-        deadOn: []
+        balls: createDefaultBalls(),
+        score: 0,
+        isFinished: false
       };
       
       updateCurrentMatch({
@@ -303,9 +354,9 @@ export default function CroquetGame() {
         currentPlayerIndex: 0,
         players: match.game.players.map(p => ({
           ...p,
-          wicket: 1,
-          isFinished: false,
-          deadOn: []
+          balls: createDefaultBalls(),
+          score: 0,
+          isFinished: false
         }))
       }
     });
@@ -315,15 +366,33 @@ export default function CroquetGame() {
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: p.wicket < 9 ? p.wicket + 1 : p.wicket,
-                isFinished: p.wicket === 9 ? true : p.isFinished
-              }
-            : p
-        )
+        players: match.game.players.map(p => {
+          if (p.id !== playerId || p.score >= 16) return p;
+          
+          const newScore = p.score + 1;
+          const updatedBalls = [...p.balls];
+          
+          // Advance the first ball that hasn't reached position 8 yet, or the second ball
+          if (updatedBalls[0].currentPosition < 8) {
+            updatedBalls[0].currentPosition += 1;
+          } else if (updatedBalls[1].currentPosition < 8) {
+            updatedBalls[1].currentPosition += 1;
+          }
+          
+          // Mark as finished if both balls have reached maximum score
+          const isFinished = newScore >= 16;
+          if (isFinished) {
+            updatedBalls[0].isPeggedOut = true;
+            updatedBalls[1].isPeggedOut = true;
+          }
+          
+          return {
+            ...p,
+            balls: updatedBalls,
+            score: newScore,
+            isFinished
+          };
+        })
       }
     });
   };
@@ -332,15 +401,30 @@ export default function CroquetGame() {
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: p.wicket > 0 ? p.wicket - 1 : p.wicket,
-                isFinished: false // Player can't be finished if they retreat a wicket
-              }
-            : p
-        )
+        players: match.game.players.map(p => {
+          if (p.id !== playerId || p.score <= 0) return p;
+          
+          const newScore = p.score - 1;
+          const updatedBalls = [...p.balls];
+          
+          // Retreat the second ball first if it has progress, then first ball
+          if (updatedBalls[1].currentPosition > 0) {
+            updatedBalls[1].currentPosition -= 1;
+          } else if (updatedBalls[0].currentPosition > 0) {
+            updatedBalls[0].currentPosition -= 1;
+          }
+          
+          // Player can't be finished if they retreat a score
+          updatedBalls[0].isPeggedOut = false;
+          updatedBalls[1].isPeggedOut = false;
+          
+          return {
+            ...p,
+            balls: updatedBalls,
+            score: newScore,
+            isFinished: false
+          };
+        })
       }
     });
   };
@@ -349,19 +433,37 @@ export default function CroquetGame() {
     setSelectedPlayerId(playerId);
   };
 
-  const setPlayerWicket = (playerId: string, wicketNumber: number) => {
+  const setPlayerWicket = (playerId: string, scorePosition: number) => {
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: wicketNumber,
-                isFinished: wicketNumber >= 9
-              }
-            : p
-        )
+        players: match.game.players.map(p => {
+          if (p.id !== playerId) return p;
+          
+          const newScore = Math.min(Math.max(scorePosition, 0), 16);
+          const updatedBalls = [...p.balls];
+          
+          // Distribute the new score across two balls
+          updatedBalls[0].currentPosition = Math.min(newScore, 8);
+          updatedBalls[1].currentPosition = Math.max(0, newScore - 8);
+          
+          // Mark as finished and pegged out if score reaches 16
+          const isFinished = newScore >= 16;
+          if (isFinished) {
+            updatedBalls[0].isPeggedOut = true;
+            updatedBalls[1].isPeggedOut = true;
+          } else {
+            updatedBalls[0].isPeggedOut = false;
+            updatedBalls[1].isPeggedOut = false;
+          }
+          
+          return {
+            ...p,
+            balls: updatedBalls,
+            score: newScore,
+            isFinished
+          };
+        })
       }
     });
   };
@@ -379,11 +481,19 @@ export default function CroquetGame() {
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p =>
-          p.id === playerId
-            ? { ...p, deadOn: [...p.deadOn, targetId] }
-            : p
-        )
+        players: match.game.players.map(p => {
+          if (p.id !== playerId) return p;
+          
+          const updatedBalls = p.balls.map(ball => ({
+            ...ball,
+            deadOn: ball.deadOn.includes(targetId) ? ball.deadOn : [...ball.deadOn, targetId]
+          }));
+          
+          return {
+            ...p,
+            balls: updatedBalls
+          };
+        })
       }
     });
   };
@@ -392,11 +502,19 @@ export default function CroquetGame() {
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p =>
-          p.id === playerId
-            ? { ...p, deadOn: p.deadOn.filter(id => id !== targetId) }
-            : p
-        )
+        players: match.game.players.map(p => {
+          if (p.id !== playerId) return p;
+          
+          const updatedBalls = p.balls.map(ball => ({
+            ...ball,
+            deadOn: ball.deadOn.filter(id => id !== targetId)
+          }));
+          
+          return {
+            ...p,
+            balls: updatedBalls
+          };
+        })
       }
     });
   };
