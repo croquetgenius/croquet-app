@@ -4,18 +4,18 @@ import { z } from "zod";
 // Double diamond stacked vertically with shared vertex at center
 // Course: Start → 1 → 2 → 3 → 4 → 5 → 6 → 7 → Top → 7 → 6 → 8 → 4 → 9 → 2 → 1 → Start
 const STANDARD_9_WICKET_LAYOUT = [
-  // Bottom diamond: wickets 2, 3, 4, 9 forming regular diamond
+  // Bottom diamond: wickets 2, 3, bottom vertex, 9 forming regular diamond (center at 50,55) with 15-unit offsets
   { wicket: 1, x: 50, y: 80, type: "wicket" as const }, // First wicket vertically aligned in front of bottom stake
-  { wicket: 2, x: 50, y: 70, type: "wicket" as const }, // Top vertex of bottom diamond
-  { wicket: 3, x: 65, y: 55, type: "wicket" as const }, // Right vertex of bottom diamond
-  { wicket: 4, x: 50, y: 45, type: "wicket" as const }, // Top vertex of top diamond / connecting point between diamonds
-  { wicket: 9, x: 35, y: 55, type: "wicket" as const }, // Left vertex of bottom diamond
+  { wicket: 2, x: 50, y: 40, type: "wicket" as const }, // Top vertex of bottom diamond (15 units north of center)
+  { wicket: 3, x: 65, y: 55, type: "wicket" as const }, // Right vertex of bottom diamond (15 units east of center)
+  { wicket: 4, x: 50, y: 70, type: "wicket" as const }, // Bottom vertex of bottom diamond (15 units south of center)
+  { wicket: 9, x: 35, y: 55, type: "wicket" as const }, // Left vertex of bottom diamond (15 units west of center)
   
-  // Top diamond: wickets 4, 5, 6, 8 forming regular diamond (center at 50,30) with 15-unit offsets like bottom diamond
-  { wicket: 5, x: 65, y: 30, type: "wicket" as const }, // Right vertex of top diamond (15 units right)
-  { wicket: 6, x: 50, y: 30, type: "wicket" as const }, // Bottom vertex of top diamond - 20 units below top stake (same offset as wicket 2)
+  // Top diamond: wickets top vertex, 5, 6, 8 forming regular diamond (center at 50,30) with 15-unit offsets  
+  { wicket: 5, x: 65, y: 30, type: "wicket" as const }, // Right vertex of top diamond (15 units east of center)
+  { wicket: 6, x: 50, y: 45, type: "wicket" as const }, // Bottom vertex of top diamond (15 units south of center)
   { wicket: 7, x: 50, y: 20, type: "wicket" as const }, // Second wicket - 10 units below top stake (same offset as wicket 1)
-  { wicket: 8, x: 35, y: 30, type: "wicket" as const }, // Left vertex of top diamond (15 units left)
+  { wicket: 8, x: 35, y: 30, type: "wicket" as const }, // Left vertex of top diamond (15 units west of center)
   
   // Stakes at boundary positions
   { wicket: 0, x: 50, y: 90, type: "stake" as const }, // Starting stake (bottom)
