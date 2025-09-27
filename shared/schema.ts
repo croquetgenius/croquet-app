@@ -11,11 +11,11 @@ const STANDARD_9_WICKET_LAYOUT = [
   { wicket: 4, x: 50, y: 40, type: "wicket" as const }, // Bottom vertex of bottom diamond / Top vertex of top diamond
   { wicket: 9, x: 35, y: 55, type: "wicket" as const }, // Left vertex of bottom diamond
   
-  // Top diamond: wickets 4, 5, 6, 8 forming regular diamond (center at 50,30) 
-  { wicket: 5, x: 60, y: 30, type: "wicket" as const }, // Right vertex of top diamond (10 units right)
-  { wicket: 6, x: 50, y: 20, type: "wicket" as const }, // Bottom vertex of top diamond / vertically aligned (10 units down)
-  { wicket: 7, x: 50, y: 15, type: "wicket" as const }, // Second wicket vertically aligned in front of top stake
-  { wicket: 8, x: 40, y: 30, type: "wicket" as const }, // Left vertex of top diamond (10 units left)
+  // Top diamond: wickets 4, 5, 6, 8 forming regular diamond (center at 50,25) with 15-unit offsets like bottom diamond
+  { wicket: 5, x: 65, y: 25, type: "wicket" as const }, // Right vertex of top diamond (15 units right)
+  { wicket: 6, x: 50, y: 15, type: "wicket" as const }, // Bottom vertex of top diamond / vertically aligned (15 units down)
+  { wicket: 7, x: 50, y: 12, type: "wicket" as const }, // Second wicket vertically aligned in front of top stake
+  { wicket: 8, x: 35, y: 25, type: "wicket" as const }, // Left vertex of top diamond (15 units left)
   
   // Stakes at boundary positions
   { wicket: 0, x: 50, y: 90, type: "stake" as const }, // Starting stake (bottom)
