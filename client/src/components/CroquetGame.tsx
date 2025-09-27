@@ -4,8 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText } from "lucide-react";
-import { Player, Game, Match, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut } from "lucide-react";
+import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
@@ -13,6 +15,14 @@ import MatchShare from "./MatchShare";
 import ColorPicker from "./ColorPicker";
 
 export default function CroquetGame() {
+  // Get user authentication info
+  const { user } = useAuth();
+
+  // Function to handle logout
+  const handleLogout = () => {
+    window.location.href = "/api/logout";
+  };
+
   // State for managing multiple matches
   const [matches, setMatches] = useState<Match[]>([
     {
@@ -314,6 +324,42 @@ export default function CroquetGame() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-4 max-w-6xl">
+        {/* User Profile Header */}
+        <div className="flex items-center justify-between mb-6 p-4 bg-card rounded-lg border">
+          <div className="flex items-center gap-3">
+            <Avatar>
+              <AvatarImage 
+                src={user?.profileImageUrl || ""} 
+                alt={user?.firstName || "User"} 
+                style={{ objectFit: 'cover' }}
+              />
+              <AvatarFallback>
+                {user?.firstName?.[0] || user?.email?.[0] || 'U'}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <div className="font-medium" data-testid="user-name-display">
+                {user?.firstName || user?.lastName 
+                  ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
+                  : user?.email || 'User'
+                }
+              </div>
+              <div className="text-sm text-muted-foreground" data-testid="user-email-display">
+                {user?.email}
+              </div>
+            </div>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleLogout}
+            className="flex items-center gap-2"
+            data-testid="button-logout"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </Button>
+        </div>
+
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-croquet-wicket mb-2">
             Croquet Scorer

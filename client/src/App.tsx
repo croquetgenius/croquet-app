@@ -3,7 +3,9 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
+import Landing from "@/pages/landing";
 import CroquetGame from "@/components/CroquetGame";
 import SpectatorView from "@/components/SpectatorView";
 import { Game, STANDARD_9_WICKET_LAYOUT } from "@shared/schema";
@@ -63,12 +65,21 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
 }
 
 function Router() {
+  // From Replit Auth integration blueprint
+  const { isAuthenticated, isLoading } = useAuth();
+
   return (
     <Switch>
-      {/* Main croquet game */}
-      <Route path="/" component={CroquetGame} />
+      {isLoading || !isAuthenticated ? (
+        <Route path="/" component={Landing} />
+      ) : (
+        <>
+          {/* Main croquet game - authenticated users only */}
+          <Route path="/" component={CroquetGame} />
+        </>
+      )}
       
-      {/* Spectator view for shared matches */}
+      {/* Spectator view for shared matches - accessible to all */}
       <Route path="/spectate/:shareCode" component={SpectatorViewWrapper} />
       
       {/* Fallback to 404 */}
