@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Minus, Users, Map, Settings, Share2 } from "lucide-react";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText } from "lucide-react";
 import { Player, Game, Match, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
 import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
@@ -12,41 +12,92 @@ import MatchShare from "./MatchShare";
 import ColorPicker from "./ColorPicker";
 
 export default function CroquetGame() {
-  // todo: remove mock functionality
-  const [match, setMatch] = useState<Match>({
-    id: "match-1",
-    isShared: false,
-    spectatorCount: 0,
-    game: {
-      id: "game-1", 
-      players: [
-        {
-          id: "1",
-          name: "Alice",
-          color: "#3b82f6",
-          wicket: 3,
-          isFinished: false,
-          deadOn: []
-        },
-        {
-          id: "2",
-          name: "Bob", 
-          color: "#ef4444",
-          wicket: 5,
-          isFinished: false,
-          deadOn: ["1"]
-        }
-      ],
-      currentPlayerIndex: 0,
-      status: "playing",
-      createdAt: new Date(),
-      wicketLayout: STANDARD_9_WICKET_LAYOUT
+  // State for managing multiple matches
+  const [matches, setMatches] = useState<Match[]>([
+    {
+      id: "match-1",
+      isShared: false,
+      spectatorCount: 0,
+      game: {
+        id: "game-1", 
+        players: [
+          {
+            id: "1",
+            name: "Alice",
+            color: "#3b82f6",
+            wicket: 3,
+            isFinished: false,
+            deadOn: []
+          },
+          {
+            id: "2",
+            name: "Bob", 
+            color: "#ef4444",
+            wicket: 5,
+            isFinished: false,
+            deadOn: ["1"]
+          }
+        ],
+        currentPlayerIndex: 0,
+        status: "playing",
+        createdAt: new Date(),
+        wicketLayout: STANDARD_9_WICKET_LAYOUT
+      }
     }
-  });
+  ]);
 
+  const [currentMatchId, setCurrentMatchId] = useState<string>("match-1");
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+
+  // Get the currently selected match
+  const match = matches.find(m => m.id === currentMatchId) || matches[0];
+
+  // Function to create a new match
+  const createNewMatch = () => {
+    const newMatchId = `match-${Date.now()}`;
+    const newMatch: Match = {
+      id: newMatchId,
+      isShared: false,
+      spectatorCount: 0,
+      game: {
+        id: `game-${Date.now()}`,
+        players: [],
+        currentPlayerIndex: 0,
+        status: "setup",
+        createdAt: new Date(),
+        wicketLayout: STANDARD_9_WICKET_LAYOUT
+      }
+    };
+    
+    setMatches(prev => [...prev, newMatch]);
+    setCurrentMatchId(newMatchId);
+  };
+
+  // Function to delete a match
+  const deleteMatch = (matchId: string) => {
+    if (matches.length === 1) return; // Don't delete the last match
+    
+    setMatches(prev => prev.filter(m => m.id !== matchId));
+    
+    // If we deleted the current match, switch to the first remaining match
+    if (matchId === currentMatchId) {
+      const remainingMatches = matches.filter(m => m.id !== matchId);
+      if (remainingMatches.length > 0) {
+        setCurrentMatchId(remainingMatches[0].id);
+      }
+    }
+  };
+
+  // Function to update the current match
+  const updateCurrentMatch = (updates: Partial<Match>) => {
+    setMatches(prev => prev.map(m => 
+      m.id === currentMatchId 
+        ? { ...m, ...updates }
+        : m
+    ));
+  };
 
   const addPlayer = () => {
     if (newPlayerName.trim() && match.game.status === "setup") {
@@ -64,13 +115,12 @@ export default function CroquetGame() {
         deadOn: []
       };
       
-      setMatch(prev => ({
-        ...prev,
+      updateCurrentMatch({
         game: {
-          ...prev.game,
-          players: [...prev.game.players, newPlayer]
+          ...match.game,
+          players: [...match.game.players, newPlayer]
         }
-      }));
+      });
       setNewPlayerName("");
       setNewPlayerColor("#3b82f6"); // Reset to default color
       console.log(`Added player: ${newPlayerName} with color: ${newPlayerColor}`);
@@ -79,51 +129,47 @@ export default function CroquetGame() {
 
   const removePlayer = (playerId: string) => {
     if (match.game.status === "setup") {
-      setMatch(prev => ({
-        ...prev,
+      updateCurrentMatch({
         game: {
-          ...prev.game,
-          players: prev.game.players.filter(p => p.id !== playerId),
+          ...match.game,
+          players: match.game.players.filter(p => p.id !== playerId),
           currentPlayerIndex: 0
         }
-      }));
+      });
       console.log(`Removed player: ${playerId}`);
     }
   };
 
   const startGame = () => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
+        ...match.game,
         status: "playing"
       }
-    }));
+    });
   };
 
   const resetGame = () => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
+        ...match.game,
         status: "setup",
         currentPlayerIndex: 0,
-        players: prev.game.players.map(p => ({
+        players: match.game.players.map(p => ({
           ...p,
           wicket: 1,
           isFinished: false,
           deadOn: []
         }))
       }
-    }));
+    });
   };
 
   const advanceWicket = (playerId: string) => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
-        players: prev.game.players.map(p => 
+        ...match.game,
+        players: match.game.players.map(p => 
           p.id === playerId 
             ? { 
                 ...p, 
@@ -133,62 +179,57 @@ export default function CroquetGame() {
             : p
         )
       }
-    }));
+    });
   };
 
   const nextPlayer = () => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
-        currentPlayerIndex: (prev.game.currentPlayerIndex + 1) % prev.game.players.length
+        ...match.game,
+        currentPlayerIndex: (match.game.currentPlayerIndex + 1) % match.game.players.length
       }
-    }));
+    });
   };
 
   const markDead = (playerId: string, targetId: string) => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
-        players: prev.game.players.map(p =>
+        ...match.game,
+        players: match.game.players.map(p =>
           p.id === playerId
             ? { ...p, deadOn: [...p.deadOn, targetId] }
             : p
         )
       }
-    }));
+    });
   };
 
   const removeDead = (playerId: string, targetId: string) => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       game: {
-        ...prev.game,
-        players: prev.game.players.map(p =>
+        ...match.game,
+        players: match.game.players.map(p =>
           p.id === playerId
             ? { ...p, deadOn: p.deadOn.filter(id => id !== targetId) }
             : p
         )
       }
-    }));
+    });
   };
 
   const enableSharing = () => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       isShared: true,
       shareCode: Math.random().toString(36).substring(2, 8).toUpperCase()
-    }));
+    });
   };
 
   const disableSharing = () => {
-    setMatch(prev => ({
-      ...prev,
+    updateCurrentMatch({
       isShared: false,
       shareCode: undefined,
       spectatorCount: 0
-    }));
+    });
   };
 
   const currentPlayer = match.game.players[match.game.currentPlayerIndex];
@@ -204,6 +245,76 @@ export default function CroquetGame() {
             9-Wicket Croquet Game Tracker
           </p>
         </div>
+
+        {/* Match Management */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5" />
+                Matches
+              </div>
+              <Button
+                onClick={createNewMatch}
+                size="sm"
+                data-testid="button-create-match"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                New Match
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {matches.map((m) => (
+                <div 
+                  key={m.id} 
+                  className={`flex items-center gap-2 p-2 border rounded-md ${
+                    m.id === currentMatchId 
+                      ? 'bg-primary/10 border-primary' 
+                      : 'hover-elevate cursor-pointer'
+                  }`}
+                  onClick={() => setCurrentMatchId(m.id)}
+                  data-testid={`match-${m.id}`}
+                >
+                  <div className="flex items-center gap-2 flex-1">
+                    <div 
+                      className={`w-2 h-2 rounded-full ${
+                        m.game.status === 'playing' ? 'bg-green-500' : 
+                        m.game.status === 'setup' ? 'bg-yellow-500' : 'bg-gray-500'
+                      }`}
+                    />
+                    <span className="text-sm font-medium">
+                      Match {m.id.split('-')[1] || m.id}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      ({m.game.players.length} players)
+                    </span>
+                  </div>
+                  {matches.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteMatch(m.id);
+                      }}
+                      className="h-6 w-6 p-0"
+                      data-testid={`button-delete-${m.id}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 text-xs text-muted-foreground">
+              Current match: <span className="font-medium">{match.id}</span> - 
+              Status: <span className="font-medium capitalize">{match.game.status}</span>
+              {match.isShared && <span> - Shared</span>}
+            </div>
+          </CardContent>
+        </Card>
 
         <Tabs defaultValue="game" className="space-y-6">
           <TabsList className="grid w-full grid-cols-4">
