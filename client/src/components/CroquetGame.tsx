@@ -6,9 +6,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar } from "lucide-react";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun } from "lucide-react";
 import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import CroquetField from "./CroquetField";
@@ -20,6 +21,9 @@ import ColorPicker from "./ColorPicker";
 export default function CroquetGame() {
   // Get user authentication info
   const { user } = useAuth();
+  
+  // Get theme context
+  const { theme, toggleTheme } = useTheme();
 
   // Query for user's match history (only when authenticated)
   const { data: userMatches, isLoading: isLoadingHistory } = useQuery({
@@ -430,6 +434,15 @@ export default function CroquetGame() {
               <DropdownMenuItem>
                 <FileText className="mr-2 h-4 w-4" />
                 <span>About</span>
+              </DropdownMenuItem>
+              
+              <DropdownMenuItem onClick={toggleTheme} data-testid="theme-toggle">
+                {theme === "dark" ? (
+                  <Sun className="mr-2 h-4 w-4" />
+                ) : (
+                  <Moon className="mr-2 h-4 w-4" />
+                )}
+                <span>Toggle {theme === "dark" ? "Light" : "Dark"} Mode</span>
               </DropdownMenuItem>
               
               {user ? (
