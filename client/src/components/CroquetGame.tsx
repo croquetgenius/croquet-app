@@ -340,6 +340,23 @@ export default function CroquetGame() {
     setSelectedPlayerId(playerId);
   };
 
+  const setPlayerWicket = (playerId: string, wicketNumber: number) => {
+    updateCurrentMatch({
+      game: {
+        ...match.game,
+        players: match.game.players.map(p => 
+          p.id === playerId 
+            ? { 
+                ...p, 
+                wicket: wicketNumber,
+                isFinished: wicketNumber >= 9
+              }
+            : p
+        )
+      }
+    });
+  };
+
   const nextPlayer = () => {
     updateCurrentMatch({
       game: {
@@ -644,8 +661,9 @@ export default function CroquetGame() {
                   players={match.game.players}
                   wicketLayout={match.game.wicketLayout}
                   onWicketClick={(wicketNumber) => {
-                    if (currentPlayer && match.game.status === "playing") {
-                      console.log(`Wicket ${wicketNumber} clicked for ${currentPlayer.name}`);
+                    if (selectedPlayer && match.game.status === "playing" && wicketNumber > selectedPlayer.wicket) {
+                      setPlayerWicket(selectedPlayer.id, wicketNumber);
+                      console.log(`Advanced ${selectedPlayer.name} to wicket ${wicketNumber}`);
                     }
                   }}
                   isInteractive={match.game.status === "playing"}
