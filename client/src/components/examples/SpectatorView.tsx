@@ -1,5 +1,5 @@
 import SpectatorView from '../SpectatorView';
-import { Game } from '@shared/schema';
+import { Game, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
 
 export default function SpectatorViewExample() {
   // todo: remove mock functionality
@@ -9,6 +9,7 @@ export default function SpectatorViewExample() {
       {
         id: "1",
         name: "Alice Johnson",
+        color: "#3b82f6",
         wicket: 5,
         isFinished: false,
         deadOn: ["2"]
@@ -16,6 +17,7 @@ export default function SpectatorViewExample() {
       {
         id: "2", 
         name: "Bob Smith",
+        color: "#ef4444",
         wicket: 3,
         isFinished: false,
         deadOn: []
@@ -23,6 +25,7 @@ export default function SpectatorViewExample() {
       {
         id: "3",
         name: "Charlie Brown",
+        color: "#10b981",
         wicket: 7,
         isFinished: false,
         deadOn: ["1"]
@@ -30,6 +33,7 @@ export default function SpectatorViewExample() {
       {
         id: "4",
         name: "Diana Prince",
+        color: "#f59e0b",
         wicket: 9,
         isFinished: true,
         deadOn: []
@@ -38,17 +42,7 @@ export default function SpectatorViewExample() {
     currentPlayerIndex: 1,
     status: "playing",
     createdAt: new Date(),
-    wicketLayout: [
-      { wicket: 1, x: 10, y: 50 },
-      { wicket: 2, x: 25, y: 25 },
-      { wicket: 3, x: 50, y: 10 },
-      { wicket: 4, x: 75, y: 25 },
-      { wicket: 5, x: 90, y: 50 },
-      { wicket: 6, x: 75, y: 75 },
-      { wicket: 7, x: 50, y: 90 },
-      { wicket: 8, x: 25, y: 75 },
-      { wicket: 9, x: 50, y: 50 }
-    ]
+    wicketLayout: STANDARD_9_WICKET_LAYOUT
   };
 
   return (

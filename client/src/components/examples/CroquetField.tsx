@@ -1,5 +1,5 @@
 import CroquetField from '../CroquetField';
-import { Player } from '@shared/schema';
+import { Player, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
 
 export default function CroquetFieldExample() {
   // todo: remove mock functionality
@@ -7,6 +7,7 @@ export default function CroquetFieldExample() {
     {
       id: "1",
       name: "Alice",
+      color: "#3b82f6",
       wicket: 3,
       isFinished: false,
       deadOn: []
@@ -14,6 +15,7 @@ export default function CroquetFieldExample() {
     {
       id: "2", 
       name: "Bob",
+      color: "#ef4444",
       wicket: 5,
       isFinished: false,
       deadOn: ["1"]
@@ -21,23 +23,14 @@ export default function CroquetFieldExample() {
     {
       id: "3",
       name: "Charlie", 
+      color: "#10b981",
       wicket: 9,
       isFinished: true,
       deadOn: []
     }
   ];
 
-  const mockWicketLayout = [
-    { wicket: 1, x: 10, y: 50 },
-    { wicket: 2, x: 25, y: 25 },
-    { wicket: 3, x: 50, y: 10 },
-    { wicket: 4, x: 75, y: 25 },
-    { wicket: 5, x: 90, y: 50 },
-    { wicket: 6, x: 75, y: 75 },
-    { wicket: 7, x: 50, y: 90 },
-    { wicket: 8, x: 25, y: 75 },
-    { wicket: 9, x: 50, y: 50 }
-  ];
+  const mockWicketLayout = STANDARD_9_WICKET_LAYOUT;
 
   return (
     <CroquetField 

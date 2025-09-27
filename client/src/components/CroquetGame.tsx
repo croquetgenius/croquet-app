@@ -4,11 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Minus, Users, Map, Settings, Share2 } from "lucide-react";
-import { Player, Game, Match } from "@shared/schema";
+import { Player, Game, Match, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
 import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
 import MatchShare from "./MatchShare";
+import ColorPicker from "./ColorPicker";
 
 export default function CroquetGame() {
   // todo: remove mock functionality
@@ -22,6 +23,7 @@ export default function CroquetGame() {
         {
           id: "1",
           name: "Alice",
+          color: "#3b82f6",
           wicket: 3,
           isFinished: false,
           deadOn: []
@@ -29,6 +31,7 @@ export default function CroquetGame() {
         {
           id: "2",
           name: "Bob", 
+          color: "#ef4444",
           wicket: 5,
           isFinished: false,
           deadOn: ["1"]
@@ -37,28 +40,25 @@ export default function CroquetGame() {
       currentPlayerIndex: 0,
       status: "playing",
       createdAt: new Date(),
-      wicketLayout: [
-        { wicket: 1, x: 10, y: 50 },
-        { wicket: 2, x: 25, y: 25 },
-        { wicket: 3, x: 50, y: 10 },
-        { wicket: 4, x: 75, y: 25 },
-        { wicket: 5, x: 90, y: 50 },
-        { wicket: 6, x: 75, y: 75 },
-        { wicket: 7, x: 50, y: 90 },
-        { wicket: 8, x: 25, y: 75 },
-        { wicket: 9, x: 50, y: 50 }
-      ]
+      wicketLayout: STANDARD_9_WICKET_LAYOUT
     }
   });
 
   const [newPlayerName, setNewPlayerName] = useState("");
+  const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
 
   const addPlayer = () => {
     if (newPlayerName.trim() && match.game.status === "setup") {
+      // Check for color conflicts
+      const isColorTaken = match.game.players.some(p => p.color === newPlayerColor);
+      const availableColors = getAvailablePlayerColors(match.game.players);
+      const finalColor = isColorTaken && availableColors.length > 0 ? availableColors[0] : newPlayerColor;
+      
       const newPlayer: Player = {
         id: Date.now().toString(),
         name: newPlayerName.trim(),
+        color: finalColor,
         wicket: 1,
         isFinished: false,
         deadOn: []
@@ -72,7 +72,8 @@ export default function CroquetGame() {
         }
       }));
       setNewPlayerName("");
-      console.log(`Added player: ${newPlayerName}`);
+      setNewPlayerColor("#3b82f6"); // Reset to default color
+      console.log(`Added player: ${newPlayerName} with color: ${newPlayerColor}`);
     }
   };
 
@@ -285,29 +286,47 @@ export default function CroquetGame() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Add Player */}
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter player name"
-                    value={newPlayerName}
-                    onChange={(e) => setNewPlayerName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addPlayer()}
-                    disabled={match.game.status !== "setup"}
-                    data-testid="input-player-name"
-                  />
-                  <Button 
-                    onClick={addPlayer}
-                    disabled={!newPlayerName.trim() || match.game.status !== "setup"}
-                    data-testid="button-add-player"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Enter player name"
+                      value={newPlayerName}
+                      onChange={(e) => setNewPlayerName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && addPlayer()}
+                      disabled={match.game.status !== "setup"}
+                      className="flex-1"
+                      data-testid="input-player-name"
+                    />
+                    <ColorPicker
+                      value={newPlayerColor}
+                      onChange={setNewPlayerColor}
+                      disabled={match.game.status !== "setup"}
+                    />
+                    <Button 
+                      onClick={addPlayer}
+                      disabled={!newPlayerName.trim() || match.game.status !== "setup"}
+                      data-testid="button-add-player"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Choose a name and color for the new player
+                  </div>
                 </div>
 
                 {/* Player List */}
                 <div className="space-y-2">
                   {match.game.players.map((player) => (
                     <div key={player.id} className="flex items-center justify-between p-2 border rounded">
-                      <span>{player.name}</span>
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-4 h-4 rounded-full border border-input"
+                          style={{ backgroundColor: player.color }}
+                          data-testid={`player-color-${player.id}`}
+                        />
+                        <span>{player.name}</span>
+                      </div>
                       <Button
                         variant="outline"
                         size="sm"

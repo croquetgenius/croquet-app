@@ -52,6 +52,12 @@ export default function PlayerCard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2">
+            <div
+              className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
+              style={{ backgroundColor: player.color }}
+              title={`${player.name}'s color`}
+              data-testid={`player-color-indicator-${player.id}`}
+            />
             <h3 className="font-semibold text-lg" data-testid={`player-name-${player.id}`}>
               {player.name}
             </h3>

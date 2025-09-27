@@ -6,6 +6,7 @@ export default function PlayerCardExample() {
   const mockPlayer: Player = {
     id: "1",
     name: "Alice Johnson",
+    color: "#3b82f6",
     wicket: 4,
     isFinished: false,
     deadOn: ["2", "3"]
@@ -16,6 +17,7 @@ export default function PlayerCardExample() {
     {
       id: "2",
       name: "Bob Smith", 
+      color: "#ef4444",
       wicket: 6,
       isFinished: false,
       deadOn: []
@@ -23,6 +25,7 @@ export default function PlayerCardExample() {
     {
       id: "3",
       name: "Charlie Brown",
+      color: "#10b981",
       wicket: 2,
       isFinished: false,
       deadOn: ["1"]
