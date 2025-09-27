@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText } from "lucide-react";
 import { Player, Game, Match, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
 import CroquetField from "./CroquetField";
@@ -50,6 +51,8 @@ export default function CroquetGame() {
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [newMatchDialogOpen, setNewMatchDialogOpen] = useState(false);
+  const [newMatchPlayers, setNewMatchPlayers] = useState<Player[]>([]);
 
   // Get the currently selected match
   const match = matches.find(m => m.id === currentMatchId) || matches[0];
@@ -59,8 +62,44 @@ export default function CroquetGame() {
     return <div>Loading...</div>;
   }
 
-  // Function to create a new match
-  const createNewMatch = () => {
+  // Function to open new match dialog
+  const openNewMatchDialog = () => {
+    setNewMatchPlayers([]);
+    setNewPlayerName("");
+    setNewPlayerColor("#3b82f6");
+    setNewMatchDialogOpen(true);
+  };
+
+  // Function to add player to new match dialog
+  const addPlayerToNewMatch = () => {
+    if (newPlayerName.trim()) {
+      // Check for color conflicts
+      const isColorTaken = newMatchPlayers.some(p => p.color === newPlayerColor);
+      const availableColors = getAvailablePlayerColors(newMatchPlayers);
+      const finalColor = isColorTaken && availableColors.length > 0 ? availableColors[0] : newPlayerColor;
+      
+      const newPlayer: Player = {
+        id: Date.now().toString(),
+        name: newPlayerName.trim(),
+        color: finalColor,
+        wicket: 1,
+        isFinished: false,
+        deadOn: []
+      };
+      
+      setNewMatchPlayers(prev => [...prev, newPlayer]);
+      setNewPlayerName("");
+      setNewPlayerColor("#3b82f6");
+    }
+  };
+
+  // Function to remove player from new match dialog
+  const removePlayerFromNewMatch = (playerId: string) => {
+    setNewMatchPlayers(prev => prev.filter(p => p.id !== playerId));
+  };
+
+  // Function to create the match with players
+  const createMatchWithPlayers = () => {
     // Generate a date-based ID (YYMMDD format)
     const today = new Date();
     const dateStr = today.getFullYear().toString().slice(-2) + 
@@ -80,7 +119,7 @@ export default function CroquetGame() {
         spectatorCount: 0,
         game: {
           id: `game-${dateStr}-${nextNumber}`,
-          players: [],
+          players: [...newMatchPlayers],
           currentPlayerIndex: 0,
           status: "setup",
           createdAt: new Date(),
@@ -88,8 +127,10 @@ export default function CroquetGame() {
         }
       };
       
-      // Set the current match to the new one
+      // Set the current match to the new one and close dialog
       setCurrentMatchId(newMatchId);
+      setNewMatchDialogOpen(false);
+      setNewMatchPlayers([]);
       return [...prev, newMatch];
     });
   };
@@ -120,18 +161,19 @@ export default function CroquetGame() {
 
   // Function to generate display name for a match
   const getMatchDisplayName = (match: Match) => {
-    const idParts = match.id.split('-');
-    // For new format: match-YYMMDD-N, use the last part
-    // For old format: match-timestamp, use the second part
-    const matchNumber = idParts.length === 3 ? idParts[2] : (idParts[1] || match.id);
-    const baseName = `Match ${matchNumber}`;
+    const createdDate = new Date(match.game.createdAt);
+    const dateStr = createdDate.toLocaleDateString(navigator.language, { 
+      month: 'short', 
+      day: 'numeric', 
+      year: 'numeric' 
+    });
     
     if (match.game.players.length === 0) {
-      return baseName;
+      return `New Match - ${dateStr}`;
     }
     
     const playerNames = match.game.players.map(p => p.name).join(', ');
-    return `${baseName}: ${playerNames}`;
+    return `${playerNames} - ${dateStr}`;
   };
 
   const addPlayer = () => {
@@ -290,7 +332,7 @@ export default function CroquetGame() {
                 Matches
               </div>
               <Button
-                onClick={createNewMatch}
+                onClick={openNewMatchDialog}
                 size="sm"
                 data-testid="button-create-match"
               >
@@ -428,62 +470,101 @@ export default function CroquetGame() {
           <TabsContent value="settings" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Player Management</CardTitle>
+                <CardTitle>Current Match Settings</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Add Player */}
-                <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Enter player name"
-                      value={newPlayerName}
-                      onChange={(e) => setNewPlayerName(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && addPlayer()}
-                      disabled={match.game.status !== "setup"}
-                      className="flex-1"
-                      data-testid="input-player-name"
-                    />
-                    <ColorPicker
-                      value={newPlayerColor}
-                      onChange={setNewPlayerColor}
-                      disabled={match.game.status !== "setup"}
-                    />
-                    <Button 
-                      onClick={addPlayer}
-                      disabled={!newPlayerName.trim() || match.game.status !== "setup"}
-                      data-testid="button-add-player"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Choose a name and color for the new player
+                {/* Match Info */}
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Match Information</div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Status:</span>
+                      <span className="ml-2 font-medium capitalize">{match.game.status}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Players:</span>
+                      <span className="ml-2 font-medium">{match.game.players.length}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Created:</span>
+                      <span className="ml-2 font-medium">
+                        {new Date(match.game.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Shared:</span>
+                      <span className="ml-2 font-medium">{match.isShared ? 'Yes' : 'No'}</span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Player List */}
-                <div className="space-y-2">
-                  {match.game.players.map((player) => (
-                    <div key={player.id} className="flex items-center justify-between p-2 border rounded">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="w-4 h-4 rounded-full border border-input"
-                          style={{ backgroundColor: player.color }}
-                          data-testid={`player-color-${player.id}`}
-                        />
-                        <span>{player.name}</span>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removePlayer(player.id)}
-                        disabled={match.game.status !== "setup"}
-                        data-testid={`button-remove-${player.id}`}
+                {/* Add Player to Current Match (only in setup) */}
+                {match.game.status === "setup" && (
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium">Add Player to This Match</div>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Enter player name"
+                        value={newPlayerName}
+                        onChange={(e) => setNewPlayerName(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && addPlayer()}
+                        className="flex-1"
+                        data-testid="input-player-name"
+                      />
+                      <ColorPicker
+                        value={newPlayerColor}
+                        onChange={setNewPlayerColor}
+                      />
+                      <Button 
+                        onClick={addPlayer}
+                        disabled={!newPlayerName.trim()}
+                        data-testid="button-add-player"
                       >
-                        <Minus className="w-4 h-4" />
+                        <Plus className="w-4 h-4" />
                       </Button>
                     </div>
-                  ))}
+                    <div className="text-xs text-muted-foreground">
+                      Add players to the current match while it's in setup mode
+                    </div>
+                  </div>
+                )}
+
+                {/* Current Players */}
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Players in This Match</div>
+                  {match.game.players.length === 0 ? (
+                    <div className="text-sm text-muted-foreground p-2 border rounded">
+                      No players in this match yet
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {match.game.players.map((player) => (
+                        <div key={player.id} className="flex items-center justify-between p-2 border rounded">
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="w-4 h-4 rounded-full border border-input"
+                              style={{ backgroundColor: player.color }}
+                              data-testid={`player-color-${player.id}`}
+                            />
+                            <span>{player.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              (Wicket {player.wicket})
+                            </span>
+                          </div>
+                          {match.game.status === "setup" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => removePlayer(player.id)}
+                              data-testid={`button-remove-${player.id}`}
+                            >
+                              <Minus className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -516,6 +597,96 @@ export default function CroquetGame() {
           onGenerateShareCode={enableSharing}
           onDisableSharing={disableSharing}
         />
+
+        {/* New Match Setup Dialog */}
+        <Dialog open={newMatchDialogOpen} onOpenChange={setNewMatchDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Create New Match</DialogTitle>
+              <DialogDescription>
+                Add players to your new croquet match. You can add more players later.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {/* Add Player Section */}
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Enter player name"
+                    value={newPlayerName}
+                    onChange={(e) => setNewPlayerName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addPlayerToNewMatch()}
+                    className="flex-1"
+                    data-testid="input-new-match-player-name"
+                  />
+                  <ColorPicker
+                    value={newPlayerColor}
+                    onChange={setNewPlayerColor}
+                  />
+                  <Button 
+                    onClick={addPlayerToNewMatch}
+                    disabled={!newPlayerName.trim()}
+                    data-testid="button-add-new-match-player"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Choose a name and color for each player
+                </div>
+              </div>
+
+              {/* Player List */}
+              {newMatchPlayers.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Players ({newMatchPlayers.length})</div>
+                  <div className="space-y-2">
+                    {newMatchPlayers.map((player) => (
+                      <div key={player.id} className="flex items-center justify-between p-2 border rounded">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="w-4 h-4 rounded-full border border-input"
+                            style={{ backgroundColor: player.color }}
+                            data-testid={`new-match-player-color-${player.id}`}
+                          />
+                          <span>{player.name}</span>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => removePlayerFromNewMatch(player.id)}
+                          data-testid={`button-remove-new-match-${player.id}`}
+                        >
+                          <Minus className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setNewMatchDialogOpen(false)}
+                  className="flex-1"
+                  data-testid="button-cancel-new-match"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={createMatchWithPlayers}
+                  className="flex-1"
+                  data-testid="button-create-new-match"
+                >
+                  Create Match
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
