@@ -67,7 +67,7 @@ export default function CroquetField({
               </button>
             ) : (
               <div
-                className="w-3 h-24 bg-croquet-wicket border border-croquet-boundary rounded-sm"
+                className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
                 title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
                 data-testid={`stake-${item.wicket}`}
               />
