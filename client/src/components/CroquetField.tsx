@@ -55,7 +55,7 @@ export default function CroquetField({
                 className={`
                   w-8 h-8 rounded-full border-2 border-croquet-wicket
                   flex items-center justify-center text-xs font-bold
-                  ${item.wicket === 9 ? 'bg-croquet-wicket text-white' : 'bg-white text-croquet-wicket'}
+                  bg-white text-croquet-wicket
                   ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
                   transition-transform
                 `}
