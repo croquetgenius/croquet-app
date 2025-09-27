@@ -100,14 +100,14 @@ export default function PlayerCard({
           </div>
 
           {/* Deadness Status */}
-          {player.deadOn.length > 0 && (
+          {player.deadOn && player.deadOn.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Skull className="w-4 h-4 text-croquet-dead" />
                 <span className="text-sm text-muted-foreground">Dead on:</span>
               </div>
               <div className="flex flex-wrap gap-1">
-                {player.deadOn.map(deadPlayerId => {
+                {(player.deadOn || []).map(deadPlayerId => {
                   const deadPlayer = allPlayers.find(p => p.id === deadPlayerId);
                   return deadPlayer ? (
                     <Badge 
@@ -132,7 +132,7 @@ export default function PlayerCard({
               <span className="text-sm text-muted-foreground">Mark dead on:</span>
               <div className="flex flex-wrap gap-1">
                 {allPlayers
-                  .filter(p => p.id !== player.id && !player.deadOn.includes(p.id))
+                  .filter(p => p.id !== player.id && !(player.deadOn || []).includes(p.id))
                   .map(otherPlayer => (
                     <Button
                       key={otherPlayer.id}

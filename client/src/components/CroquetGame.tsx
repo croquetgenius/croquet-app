@@ -34,10 +34,8 @@ export default function CroquetGame() {
   // Mutations for match operations
   const createMatchMutation = useMutation({
     mutationFn: async (matchData: InsertMatch) => {
-      return apiRequest('/api/matches', {
-        method: 'POST',
-        body: JSON.stringify(matchData),
-      });
+      const response = await apiRequest('POST', '/api/matches', matchData);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
@@ -47,10 +45,8 @@ export default function CroquetGame() {
 
   const updateMatchMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<Match> }) => {
-      return apiRequest(`/api/matches/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(updates),
-      });
+      const response = await apiRequest('PUT', `/api/matches/${id}`, updates);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
@@ -64,7 +60,7 @@ export default function CroquetGame() {
   };
 
   // Use API data for matches, fallback to default if no data
-  const matches = allMatches || [];
+  const matches: Match[] = Array.isArray(allMatches) ? allMatches : [];
   
   // Default match for when no matches exist
   const defaultMatch: Match = {
@@ -167,6 +163,7 @@ export default function CroquetGame() {
         isShared: false,
         spectatorCount: 0,
         game: {
+          id: Date.now().toString(),
           players: [...newMatchPlayers],
           currentPlayerIndex: 0,
           status: "setup",
@@ -196,11 +193,18 @@ export default function CroquetGame() {
 
   // Function to update the current match using API
   const updateCurrentMatch = async (updates: Partial<Match>) => {
+    // Check if we're trying to update the default match (which doesn't exist in DB)
+    if (currentMatchId === defaultMatch.id) {
+      console.error('Cannot update default match - create a new match instead');
+      return;
+    }
+
     try {
       await updateMatchMutation.mutateAsync({
         id: currentMatchId,
         updates
       });
+      console.log('Match updated successfully:', currentMatchId);
     } catch (error) {
       console.error('Failed to update match:', error);
       // Handle error - could show a toast or error message
