@@ -87,6 +87,9 @@ export default function CroquetGame() {
     return matches.length > 0 ? matches[0].id : defaultMatch.id;
   });
 
+  // Selected player for editing (independent of whose turn it is)
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+
   // Update currentMatchId when matches data loads from API
   useEffect(() => {
     if (allMatches && allMatches.length > 0) {
@@ -316,6 +319,27 @@ export default function CroquetGame() {
     });
   };
 
+  const retreatWicket = (playerId: string) => {
+    updateCurrentMatch({
+      game: {
+        ...match.game,
+        players: match.game.players.map(p => 
+          p.id === playerId 
+            ? { 
+                ...p, 
+                wicket: p.wicket > 0 ? p.wicket - 1 : p.wicket,
+                isFinished: false // Player can't be finished if they retreat a wicket
+              }
+            : p
+        )
+      }
+    });
+  };
+
+  const selectPlayer = (playerId: string) => {
+    setSelectedPlayerId(playerId);
+  };
+
   const nextPlayer = () => {
     updateCurrentMatch({
       game: {
@@ -367,6 +391,14 @@ export default function CroquetGame() {
   };
 
   const currentPlayer = match.game.players[match.game.currentPlayerIndex];
+  const selectedPlayer = selectedPlayerId ? match.game.players.find(p => p.id === selectedPlayerId) : null;
+
+  // Auto-select first player if none selected and players exist
+  useEffect(() => {
+    if (!selectedPlayerId && match.game.players.length > 0) {
+      setSelectedPlayerId(match.game.players[0].id);
+    }
+  }, [selectedPlayerId, match.game.players]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -575,8 +607,11 @@ export default function CroquetGame() {
                       key={player.id}
                       player={player}
                       isCurrentPlayer={index === match.game.currentPlayerIndex}
+                      isSelectedPlayer={selectedPlayerId === player.id}
                       allPlayers={match.game.players}
                       onAdvanceWicket={() => advanceWicket(player.id)}
+                      onRetreatWicket={() => retreatWicket(player.id)}
+                      onSelectPlayer={() => selectPlayer(player.id)}
                       onMarkDead={(targetId) => markDead(player.id, targetId)}
                       onRemoveDead={(targetId) => removeDead(player.id, targetId)}
                     />

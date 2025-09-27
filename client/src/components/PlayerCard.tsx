@@ -2,12 +2,15 @@ import { Player } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Crown, Target, Skull } from "lucide-react";
+import { Crown, Target, Skull, Plus, Minus } from "lucide-react";
 
 interface PlayerCardProps {
   player: Player;
   isCurrentPlayer?: boolean;
+  isSelectedPlayer?: boolean;
   onAdvanceWicket?: () => void;
+  onRetreatWicket?: () => void;
+  onSelectPlayer?: () => void;
   onMarkDead?: (targetPlayerId: string) => void;
   onRemoveDead?: (targetPlayerId: string) => void;
   allPlayers?: Player[];
@@ -16,8 +19,11 @@ interface PlayerCardProps {
 
 export default function PlayerCard({ 
   player, 
-  isCurrentPlayer = false, 
+  isCurrentPlayer = false,
+  isSelectedPlayer = false,
   onAdvanceWicket,
+  onRetreatWicket,
+  onSelectPlayer,
   onMarkDead,
   onRemoveDead,
   allPlayers = [],
@@ -27,6 +33,20 @@ export default function PlayerCard({
     if (onAdvanceWicket) {
       onAdvanceWicket();
       console.log(`Advanced ${player.name} to next wicket`);
+    }
+  };
+
+  const handleRetreatWicket = () => {
+    if (onRetreatWicket) {
+      onRetreatWicket();
+      console.log(`Retreated ${player.name} to previous wicket`);
+    }
+  };
+
+  const handleSelectPlayer = () => {
+    if (onSelectPlayer) {
+      onSelectPlayer();
+      console.log(`Selected ${player.name} for editing`);
     }
   };
 
@@ -45,10 +65,16 @@ export default function PlayerCard({
   };
 
   return (
-    <Card className={`
-      ${isCurrentPlayer ? 'ring-2 ring-croquet-active bg-croquet-active/5' : ''}
-      ${player.isFinished ? 'bg-croquet-completed/10' : ''}
-    `}>
+    <Card 
+      className={`
+        transition-all cursor-pointer hover-elevate
+        ${isCurrentPlayer ? 'ring-2 ring-croquet-active bg-croquet-active/5' : ''}
+        ${isSelectedPlayer ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-950/20' : ''}
+        ${player.isFinished ? 'bg-croquet-completed/10' : ''}
+      `}
+      onClick={handleSelectPlayer}
+      data-testid={`player-card-${player.id}`}
+    >
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2">
@@ -87,14 +113,32 @@ export default function PlayerCard({
               >
                 {player.isFinished ? "Complete" : `${player.wicket}/9`}
               </Badge>
-              {!isSpectatorMode && isCurrentPlayer && !player.isFinished && (
-                <Button 
-                  size="sm" 
-                  onClick={handleAdvanceWicket}
-                  data-testid={`advance-wicket-${player.id}`}
-                >
-                  Next Wicket
-                </Button>
+              {!isSpectatorMode && isSelectedPlayer && (
+                <div className="flex items-center gap-1">
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRetreatWicket();
+                    }}
+                    disabled={player.wicket === 0}
+                    data-testid={`retreat-wicket-${player.id}`}
+                  >
+                    <Minus className="w-3 h-3" />
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAdvanceWicket();
+                    }}
+                    disabled={player.isFinished}
+                    data-testid={`advance-wicket-${player.id}`}
+                  >
+                    <Plus className="w-3 h-3" />
+                  </Button>
+                </div>
               )}
             </div>
           </div>
@@ -114,7 +158,10 @@ export default function PlayerCard({
                       key={deadPlayerId}
                       variant="destructive"
                       className="text-xs cursor-pointer"
-                      onClick={() => !isSpectatorMode && handleRemoveDead(deadPlayerId)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        !isSpectatorMode && handleRemoveDead(deadPlayerId);
+                      }}
                       data-testid={`dead-on-${deadPlayerId}`}
                     >
                       {deadPlayer.name}
@@ -127,7 +174,7 @@ export default function PlayerCard({
           )}
 
           {/* Deadness Controls */}
-          {!isSpectatorMode && isCurrentPlayer && allPlayers.length > 1 && (
+          {!isSpectatorMode && isSelectedPlayer && allPlayers.length > 1 && (
             <div className="space-y-2">
               <span className="text-sm text-muted-foreground">Mark dead on:</span>
               <div className="flex flex-wrap gap-1">
@@ -139,7 +186,10 @@ export default function PlayerCard({
                       variant="outline"
                       size="sm"
                       className="text-xs"
-                      onClick={() => handleMarkDead(otherPlayer.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkDead(otherPlayer.id);
+                      }}
                       data-testid={`mark-dead-${otherPlayer.id}`}
                     >
                       {otherPlayer.name}
