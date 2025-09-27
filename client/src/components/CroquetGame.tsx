@@ -53,26 +53,45 @@ export default function CroquetGame() {
 
   // Get the currently selected match
   const match = matches.find(m => m.id === currentMatchId) || matches[0];
+  
+  // Safety check - if no match exists, return early
+  if (!match) {
+    return <div>Loading...</div>;
+  }
 
   // Function to create a new match
   const createNewMatch = () => {
-    const newMatchId = `match-${Date.now()}`;
-    const newMatch: Match = {
-      id: newMatchId,
-      isShared: false,
-      spectatorCount: 0,
-      game: {
-        id: `game-${Date.now()}`,
-        players: [],
-        currentPlayerIndex: 0,
-        status: "setup",
-        createdAt: new Date(),
-        wicketLayout: STANDARD_9_WICKET_LAYOUT
-      }
-    };
+    // Generate a date-based ID (YYMMDD format)
+    const today = new Date();
+    const dateStr = today.getFullYear().toString().slice(-2) + 
+                   (today.getMonth() + 1).toString().padStart(2, '0') + 
+                   today.getDate().toString().padStart(2, '0');
     
-    setMatches(prev => [...prev, newMatch]);
-    setCurrentMatchId(newMatchId);
+    // Use functional update to prevent race conditions
+    setMatches(prev => {
+      // Count existing matches with today's date to get the next number
+      const todayMatches = prev.filter(m => m.id.includes(`match-${dateStr}`));
+      const nextNumber = todayMatches.length + 1;
+      
+      const newMatchId = `match-${dateStr}-${nextNumber}`;
+      const newMatch: Match = {
+        id: newMatchId,
+        isShared: false,
+        spectatorCount: 0,
+        game: {
+          id: `game-${dateStr}-${nextNumber}`,
+          players: [],
+          currentPlayerIndex: 0,
+          status: "setup",
+          createdAt: new Date(),
+          wicketLayout: STANDARD_9_WICKET_LAYOUT
+        }
+      };
+      
+      // Set the current match to the new one
+      setCurrentMatchId(newMatchId);
+      return [...prev, newMatch];
+    });
   };
 
   // Function to delete a match
@@ -101,7 +120,10 @@ export default function CroquetGame() {
 
   // Function to generate display name for a match
   const getMatchDisplayName = (match: Match) => {
-    const matchNumber = match.id.split('-')[1] || match.id;
+    const idParts = match.id.split('-');
+    // For new format: match-YYMMDD-N, use the last part
+    // For old format: match-timestamp, use the second part
+    const matchNumber = idParts.length === 3 ? idParts[2] : (idParts[1] || match.id);
     const baseName = `Match ${matchNumber}`;
     
     if (match.game.players.length === 0) {
