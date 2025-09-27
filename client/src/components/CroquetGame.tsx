@@ -92,7 +92,7 @@ export default function CroquetGame() {
 
   // Update currentMatchId when matches data loads from API
   useEffect(() => {
-    if (allMatches && allMatches.length > 0) {
+    if (Array.isArray(allMatches) && allMatches.length > 0) {
       // If current match ID doesn't exist in loaded matches, switch to first match
       if (!allMatches.find(m => m.id === currentMatchId)) {
         setCurrentMatchId(allMatches[0].id);
@@ -102,6 +102,15 @@ export default function CroquetGame() {
       setCurrentMatchId(defaultMatch.id);
     }
   }, [allMatches, isLoadingMatches, currentMatchId, defaultMatch.id]);
+
+  // Auto-select first player if none selected and players exist
+  useEffect(() => {
+    const currentMatch = matches.find(m => m.id === currentMatchId) || defaultMatch;
+    if (!selectedPlayerId && currentMatch.game.players.length > 0) {
+      setSelectedPlayerId(currentMatch.game.players[0].id);
+    }
+  }, [selectedPlayerId, currentMatchId, matches, defaultMatch]);
+
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
@@ -409,13 +418,6 @@ export default function CroquetGame() {
 
   const currentPlayer = match.game.players[match.game.currentPlayerIndex];
   const selectedPlayer = selectedPlayerId ? match.game.players.find(p => p.id === selectedPlayerId) : null;
-
-  // Auto-select first player if none selected and players exist
-  useEffect(() => {
-    if (!selectedPlayerId && match.game.players.length > 0) {
-      setSelectedPlayerId(match.game.players[0].id);
-    }
-  }, [selectedPlayerId, match.game.players]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -867,7 +869,7 @@ export default function CroquetGame() {
                         <div className="text-sm text-muted-foreground">Loading your match history...</div>
                       </div>
                     </div>
-                  ) : userMatches && userMatches.length > 0 ? (
+                  ) : Array.isArray(userMatches) && userMatches.length > 0 ? (
                     <div className="space-y-3">
                       {userMatches.map((dbMatch: DbMatch) => {
                         const gameState = dbMatch.gameState as Game;
@@ -888,7 +890,7 @@ export default function CroquetGame() {
                                 <div className="flex items-center gap-2 mb-2">
                                   <Calendar className="w-4 h-4 text-muted-foreground" />
                                   <span className="text-sm text-muted-foreground">
-                                    {new Date(dbMatch.createdAt).toLocaleDateString()} at {new Date(dbMatch.createdAt).toLocaleTimeString()}
+                                    {dbMatch.createdAt ? new Date(dbMatch.createdAt).toLocaleDateString() : 'Unknown date'} at {dbMatch.createdAt ? new Date(dbMatch.createdAt).toLocaleTimeString() : 'Unknown time'}
                                   </span>
                                   <span className={`text-xs font-medium capitalize ${statusColor}`}>
                                     {dbMatch.status}
