@@ -99,6 +99,19 @@ export default function CroquetGame() {
     ));
   };
 
+  // Function to generate display name for a match
+  const getMatchDisplayName = (match: Match) => {
+    const matchNumber = match.id.split('-')[1] || match.id;
+    const baseName = `Match ${matchNumber}`;
+    
+    if (match.game.players.length === 0) {
+      return baseName;
+    }
+    
+    const playerNames = match.game.players.map(p => p.name).join(', ');
+    return `${baseName}: ${playerNames}`;
+  };
+
   const addPlayer = () => {
     if (newPlayerName.trim() && match.game.status === "setup") {
       // Check for color conflicts
@@ -285,7 +298,7 @@ export default function CroquetGame() {
                       }`}
                     />
                     <span className="text-sm font-medium">
-                      Match {m.id.split('-')[1] || m.id}
+                      {getMatchDisplayName(m)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       ({m.game.players.length} players)
