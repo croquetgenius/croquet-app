@@ -1,23 +1,8 @@
-import { Player, Ball } from "@shared/schema";
+import { Player } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Crown, Target, Skull, Plus, Minus } from "lucide-react";
-
-// Helper functions for new 16-point system
-const getPlayerDeadOn = (player: Player): string[] => {
-  // Aggregate deadOn arrays from both balls
-  const allDeadOn = player.balls.flatMap(ball => ball.deadOn || []);
-  return Array.from(new Set(allDeadOn)); // Remove duplicates
-};
-
-const canAdvancePlayer = (player: Player): boolean => {
-  return player.score < 16 && !player.isFinished;
-};
-
-const canRetreatPlayer = (player: Player): boolean => {
-  return player.score > 0 && !player.isFinished;
-};
 
 interface PlayerCardProps {
   player: Player;
@@ -114,11 +99,11 @@ export default function PlayerCard({
         </div>
 
         <div className="space-y-3">
-          {/* Score Status (16-point system) */}
+          {/* Wicket Status */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-croquet-wicket" />
-              <span className="text-sm text-muted-foreground">Score:</span>
+              <span className="text-sm text-muted-foreground">Wicket:</span>
             </div>
             <div className="flex items-center gap-2">
               <Badge 
@@ -126,7 +111,7 @@ export default function PlayerCard({
                 className={player.isFinished ? "bg-croquet-completed/20 text-croquet-completed" : ""}
                 data-testid={`player-wicket-${player.id}`}
               >
-                {player.isFinished ? "Complete" : `${player.score}/16`}
+                {player.isFinished ? "Complete" : `${player.wicket}/9`}
               </Badge>
               {!isSpectatorMode && isSelectedPlayer && (
                 <div className="flex items-center gap-1">
@@ -137,7 +122,7 @@ export default function PlayerCard({
                       e.stopPropagation();
                       handleRetreatWicket();
                     }}
-                    disabled={!canRetreatPlayer(player)}
+                    disabled={player.wicket === 0}
                     data-testid={`retreat-wicket-${player.id}`}
                   >
                     <Minus className="w-3 h-3" />
@@ -148,7 +133,7 @@ export default function PlayerCard({
                       e.stopPropagation();
                       handleAdvanceWicket();
                     }}
-                    disabled={!canAdvancePlayer(player)}
+                    disabled={player.isFinished}
                     data-testid={`advance-wicket-${player.id}`}
                   >
                     <Plus className="w-3 h-3" />
@@ -159,37 +144,34 @@ export default function PlayerCard({
           </div>
 
           {/* Deadness Status */}
-          {(() => {
-            const deadOnPlayers = getPlayerDeadOn(player);
-            return deadOnPlayers.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Skull className="w-4 h-4 text-croquet-dead" />
-                  <span className="text-sm text-muted-foreground">Dead on:</span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {deadOnPlayers.map((deadPlayerId: string) => {
-                    const deadPlayer = allPlayers.find(p => p.id === deadPlayerId);
-                    return deadPlayer ? (
-                      <Badge 
-                        key={deadPlayerId}
-                        variant="destructive"
-                        className="text-xs cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          !isSpectatorMode && handleRemoveDead(deadPlayerId);
-                        }}
-                        data-testid={`dead-on-${deadPlayerId}`}
-                      >
-                        {deadPlayer.name}
-                        {!isSpectatorMode && " ×"}
-                      </Badge>
-                    ) : null;
-                  })}
-                </div>
+          {player.deadOn && player.deadOn.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Skull className="w-4 h-4 text-croquet-dead" />
+                <span className="text-sm text-muted-foreground">Dead on:</span>
               </div>
-            );
-          })()}
+              <div className="flex flex-wrap gap-1">
+                {(player.deadOn || []).map(deadPlayerId => {
+                  const deadPlayer = allPlayers.find(p => p.id === deadPlayerId);
+                  return deadPlayer ? (
+                    <Badge 
+                      key={deadPlayerId}
+                      variant="destructive"
+                      className="text-xs cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        !isSpectatorMode && handleRemoveDead(deadPlayerId);
+                      }}
+                      data-testid={`dead-on-${deadPlayerId}`}
+                    >
+                      {deadPlayer.name}
+                      {!isSpectatorMode && " ×"}
+                    </Badge>
+                  ) : null;
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Deadness Controls */}
           {!isSpectatorMode && isSelectedPlayer && allPlayers.length > 1 && (
@@ -197,7 +179,7 @@ export default function PlayerCard({
               <span className="text-sm text-muted-foreground">Mark dead on:</span>
               <div className="flex flex-wrap gap-1">
                 {allPlayers
-                  .filter(p => p.id !== player.id && !getPlayerDeadOn(player).includes(p.id))
+                  .filter(p => p.id !== player.id && !(player.deadOn || []).includes(p.id))
                   .map(otherPlayer => (
                     <Button
                       key={otherPlayer.id}
