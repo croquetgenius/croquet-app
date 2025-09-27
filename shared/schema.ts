@@ -128,14 +128,23 @@ const STANDARD_9_WICKET_LAYOUT = [
   { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top) - 5 units above button 7
 ];
 
-// Croquet Game Data Model
+// Ball state for 16-point croquet scoring
+// Each ball progresses through: wickets 1-9 forward, turning stake, wickets 9-1 backward, finishing peg
+export const ballSchema = z.object({
+  ballId: z.number().min(1).max(2), // Ball 1 or Ball 2
+  currentPosition: z.number().min(0).max(16), // Position in 16-point sequence (0 = start, 16 = finished)
+  isPeggedOut: z.boolean().default(false), // Has hit the finishing peg
+  deadOn: z.array(z.string()).default([]), // Array of player IDs this ball is dead on
+});
+
+// Croquet Game Data Model with 16-point scoring
 export const playerSchema = z.object({
   id: z.string(),
   name: z.string().min(1, "Player name is required"),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color").default("#3b82f6"), // Player's chosen color (hex code)
-  wicket: z.number().min(1).max(9), // Current wicket position (1-9)
-  isFinished: z.boolean().default(false), // Has completed all 9 wickets
-  deadOn: z.array(z.string()).default([]), // Array of player IDs this player is dead on
+  balls: z.array(ballSchema).length(2), // Each player has exactly 2 balls
+  score: z.number().min(0).max(16).default(0), // Total score from both balls (0-16 points)
+  isFinished: z.boolean().default(false), // Has completed all 16 points with both balls
 });
 
 export const gameSchema = z.object({
@@ -161,9 +170,26 @@ export const matchSchema = z.object({
 });
 
 // Insert schemas
+export const insertBallSchema = ballSchema;
 export const insertPlayerSchema = playerSchema.omit({ id: true });
 export const insertGameSchema = gameSchema.omit({ id: true, createdAt: true });
 export const insertMatchSchema = matchSchema.omit({ id: true });
+
+// Utility functions for 16-point croquet scoring
+export const createDefaultBalls = (): [z.infer<typeof ballSchema>, z.infer<typeof ballSchema>] => {
+  return [
+    { ballId: 1, currentPosition: 0, isPeggedOut: false, deadOn: [] },
+    { ballId: 2, currentPosition: 0, isPeggedOut: false, deadOn: [] }
+  ];
+};
+
+export const calculatePlayerScore = (balls: z.infer<typeof ballSchema>[]): number => {
+  return balls.reduce((total, ball) => total + ball.currentPosition, 0);
+};
+
+export const isPlayerFinished = (balls: z.infer<typeof ballSchema>[]): boolean => {
+  return balls.every(ball => ball.isPeggedOut && ball.currentPosition === 16);
+};
 
 // Export the layout constant for use in components
 export { STANDARD_9_WICKET_LAYOUT };
@@ -179,9 +205,11 @@ export const getAvailablePlayerColors = (existingPlayers: Player[]): string[] =>
 };
 
 // Types
+export type Ball = z.infer<typeof ballSchema>;
 export type Player = z.infer<typeof playerSchema>;
 export type Game = z.infer<typeof gameSchema>;
 export type Match = z.infer<typeof matchSchema>;
+export type InsertBall = z.infer<typeof insertBallSchema>;
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 export type InsertGame = z.infer<typeof insertGameSchema>;
 export type InsertMatch = z.infer<typeof insertMatchSchema>;
