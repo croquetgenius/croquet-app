@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar } from "lucide-react";
 import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch } from "@shared/schema";
@@ -366,52 +367,94 @@ export default function CroquetGame() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-4 max-w-6xl">
-        {/* User Profile Header - Only show if authenticated */}
-        {user && (
-          <div className="flex items-center justify-between mb-6 p-4 bg-card rounded-lg border">
-            <div className="flex items-center gap-3">
-              <Avatar>
-                <AvatarImage 
-                  src={user?.profileImageUrl || ""} 
-                  alt={user?.firstName || "User"} 
-                  style={{ objectFit: 'cover' }}
-                />
-                <AvatarFallback>
-                  {user?.firstName?.[0] || user?.email?.[0] || 'U'}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <div className="font-medium" data-testid="user-name-display">
-                  {user?.firstName || user?.lastName 
-                    ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
-                    : user?.email || 'User'
-                  }
-                </div>
-                <div className="text-sm text-muted-foreground" data-testid="user-email-display">
-                  {user?.email}
-                </div>
-              </div>
-            </div>
-            <Button 
-              variant="outline" 
-              onClick={handleLogout}
-              className="flex items-center gap-2"
-              data-testid="button-logout"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </Button>
+        {/* App Header with Profile Button */}
+        <header className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-croquet-wicket mb-1">
+              Croquet Scorer
+            </h1>
+            <p className="text-muted-foreground">
+              9-Wicket Croquet Game Tracker
+            </p>
           </div>
-        )}
-
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-croquet-wicket mb-2">
-            Croquet Scorer
-          </h1>
-          <p className="text-muted-foreground">
-            9-Wicket Croquet Game Tracker
-          </p>
-        </div>
+          
+          {/* Profile Button */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="outline" 
+                size="icon"
+                className="rounded-full"
+                data-testid="button-profile"
+              >
+                {user ? (
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage 
+                      src={user?.profileImageUrl || ""} 
+                      alt={user?.firstName || "User"} 
+                    />
+                    <AvatarFallback>
+                      {user?.firstName?.[0] || user?.email?.[0] || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                ) : (
+                  <Settings className="h-4 w-4" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              {user ? (
+                <>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium leading-none" data-testid="dropdown-user-name">
+                        {user?.firstName || user?.lastName 
+                          ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
+                          : 'User'
+                        }
+                      </p>
+                      <p className="text-xs leading-none text-muted-foreground" data-testid="dropdown-user-email">
+                        {user?.email}
+                      </p>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
+              
+              <DropdownMenuItem>
+                <Settings className="mr-2 h-4 w-4" />
+                <span>App Settings</span>
+              </DropdownMenuItem>
+              
+              <DropdownMenuItem>
+                <FileText className="mr-2 h-4 w-4" />
+                <span>About</span>
+              </DropdownMenuItem>
+              
+              {user ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    onClick={handleLogout}
+                    data-testid="dropdown-logout"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Sign Out</span>
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => window.location.href = "/api/auth/login"}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Sign In</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
 
         {/* Match Management */}
         <Card className="mb-6">
