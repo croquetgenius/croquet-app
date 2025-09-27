@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 // ==== Authentication Tables ====
 // From Replit Auth integration blueprint
@@ -37,6 +40,71 @@ export const users = pgTable("users", {
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// ==== Match History Tables ====
+
+// Matches table - stores match metadata and ownership
+export const matches = pgTable("matches", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").references(() => users.id), // Nullable - matches can be created by anonymous users
+  gameState: jsonb("game_state").notNull(), // Complete game state serialized as JSON
+  status: varchar("status").notNull().default("setup"), // "setup", "playing", "finished"
+  isShared: boolean("is_shared").default(false),
+  shareCode: varchar("share_code").unique(),
+  spectatorCount: integer("spectator_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Match participants - tracks who participated in each match (for history purposes)
+export const matchParticipants = pgTable("match_participants", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  matchId: varchar("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").references(() => users.id), // Nullable for guest players
+  playerName: varchar("player_name").notNull(), // Store player name for history
+  playerColor: varchar("player_color").notNull(), // Store player color for display
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Match results - stores final outcomes when matches finish
+export const matchResults = pgTable("match_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  matchId: varchar("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }).unique(),
+  winnerId: varchar("winner_id"), // ID of winning participant, can be null for abandoned games
+  winnerName: varchar("winner_name"), // Store winner name for display
+  totalTurns: integer("total_turns"),
+  gameDurationMinutes: integer("game_duration_minutes"),
+  finishedAt: timestamp("finished_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Drizzle-Zod schemas for database tables
+export const insertDbMatchSchema = createInsertSchema(matches).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+export const selectDbMatchSchema = createSelectSchema(matches);
+
+export const insertDbMatchParticipantSchema = createInsertSchema(matchParticipants).omit({ 
+  id: true, 
+  createdAt: true 
+});
+export const selectDbMatchParticipantSchema = createSelectSchema(matchParticipants);
+
+export const insertDbMatchResultSchema = createInsertSchema(matchResults).omit({ 
+  id: true, 
+  createdAt: true 
+});
+export const selectDbMatchResultSchema = createSelectSchema(matchResults);
+
+// Types for database tables
+export type DbMatch = typeof matches.$inferSelect;
+export type DbMatchInsert = typeof matches.$inferInsert;
+export type MatchParticipant = typeof matchParticipants.$inferSelect;
+export type MatchParticipantInsert = typeof matchParticipants.$inferInsert;
+export type MatchResult = typeof matchResults.$inferSelect;
+export type MatchResultInsert = typeof matchResults.$inferInsert;
 
 // ==== Croquet Game Schema ====
 

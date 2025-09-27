@@ -2,6 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertDbMatchResultSchema } from "@shared/schema";
+import { ZodError } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware - From Replit Auth integration blueprint
@@ -16,6 +18,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Match history routes (authenticated)
+  app.get('/api/users/me/matches', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const matches = await storage.getUserMatches(userId);
+      res.json(matches);
+    } catch (error) {
+      console.error("Error fetching user matches:", error);
+      res.status(500).json({ message: "Failed to fetch match history" });
+    }
+  });
+
+  app.get('/api/matches/:id/result', async (req, res) => {
+    try {
+      const result = await storage.getMatchResult(req.params.id);
+      if (!result) {
+        return res.status(404).json({ message: "Match result not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching match result:", error);
+      res.status(500).json({ message: "Failed to fetch match result" });
+    }
+  });
+
+  app.post('/api/matches/:id/result', isAuthenticated, async (req: any, res) => {
+    try {
+      const matchId = req.params.id;
+      const userId = req.user.claims.sub;
+      
+      // Verify the match exists
+      const match = await storage.getMatch(matchId);
+      if (!match) {
+        return res.status(404).json({ message: "Match not found" });
+      }
+
+      // Check if user has permission (owns the match or participated in it)
+      const userMatches = await storage.getUserMatches(userId);
+      const hasPermission = userMatches.some(m => m.id === matchId);
+      
+      if (!hasPermission) {
+        return res.status(403).json({ 
+          message: "Forbidden: You can only record results for matches you own or participated in" 
+        });
+      }
+
+      // Check if result already exists
+      const existingResult = await storage.getMatchResult(matchId);
+      if (existingResult) {
+        return res.status(409).json({ 
+          message: "Match result already exists" 
+        });
+      }
+
+      // Validate the request body
+      const validatedData = insertDbMatchResultSchema.parse(req.body);
+      
+      // Record the match result
+      const result = await storage.recordMatchResult(matchId, validatedData);
+      res.status(201).json(result);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          message: "Invalid request data", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error recording match result:", error);
+      res.status(500).json({ message: "Failed to record match result" });
     }
   });
 
@@ -40,6 +114,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching match:", error);
       res.status(500).json({ message: "Failed to fetch match" });
+    }
+  });
+
+  app.post("/api/matches", async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub; // Optional - can be null for anonymous users
+      const matchData = req.body;
+      
+      // Create the match with user ownership if authenticated
+      const match = await storage.createMatch({
+        ...matchData,
+        ownerId: userId || null,
+      });
+
+      // Create participant records for all players in the match
+      if (match.game.players && match.game.players.length > 0) {
+        const participants = match.game.players.map(player => ({
+          matchId: match.id,
+          userId: null, // For now, treating all players as guests - could be enhanced later
+          playerName: player.name,
+          playerColor: player.color,
+        }));
+        
+        await storage.createMatchParticipants(match.id, participants);
+      }
+
+      res.status(201).json(match);
+    } catch (error) {
+      console.error("Error creating match:", error);
+      res.status(500).json({ message: "Failed to create match" });
+    }
+  });
+
+  app.put("/api/matches/:id", async (req: any, res) => {
+    try {
+      const matchId = req.params.id;
+      const updates = req.body;
+      
+      const updatedMatch = await storage.updateMatch(matchId, updates);
+      if (!updatedMatch) {
+        return res.status(404).json({ message: "Match not found" });
+      }
+
+      res.json(updatedMatch);
+    } catch (error) {
+      console.error("Error updating match:", error);
+      res.status(500).json({ message: "Failed to update match" });
     }
   });
 

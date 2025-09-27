@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut } from "lucide-react";
-import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors } from "@shared/schema";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar } from "lucide-react";
+import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
@@ -18,46 +20,84 @@ export default function CroquetGame() {
   // Get user authentication info
   const { user } = useAuth();
 
+  // Query for user's match history (only when authenticated)
+  const { data: userMatches, isLoading: isLoadingHistory } = useQuery({
+    queryKey: ['/api/users/me/matches'],
+    enabled: !!user,
+  });
+
+  // Query for all matches (used for main match list)
+  const { data: allMatches, isLoading: isLoadingMatches } = useQuery({
+    queryKey: ['/api/matches'],
+  });
+
+  // Mutations for match operations
+  const createMatchMutation = useMutation({
+    mutationFn: async (matchData: InsertMatch) => {
+      return apiRequest('/api/matches', {
+        method: 'POST',
+        body: JSON.stringify(matchData),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+    },
+  });
+
+  const updateMatchMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Match> }) => {
+      return apiRequest(`/api/matches/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updates),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+    },
+  });
+
   // Function to handle logout
   const handleLogout = () => {
     window.location.href = "/api/logout";
   };
 
-  // State for managing multiple matches
-  const [matches, setMatches] = useState<Match[]>([
-    {
-      id: "match-1",
-      isShared: false,
-      spectatorCount: 0,
-      game: {
-        id: "game-1", 
-        players: [
-          {
-            id: "1",
-            name: "Alice",
-            color: "#3b82f6",
-            wicket: 3,
-            isFinished: false,
-            deadOn: []
-          },
-          {
-            id: "2",
-            name: "Bob", 
-            color: "#ef4444",
-            wicket: 5,
-            isFinished: false,
-            deadOn: ["1"]
-          }
-        ],
-        currentPlayerIndex: 0,
-        status: "playing",
-        createdAt: new Date(),
-        wicketLayout: STANDARD_9_WICKET_LAYOUT
-      }
+  // Use API data for matches, fallback to default if no data
+  const matches = allMatches || [];
+  
+  // Default match for when no matches exist
+  const defaultMatch: Match = {
+    id: "default-match",
+    isShared: false,
+    spectatorCount: 0,
+    game: {
+      id: "default-game", 
+      players: [],
+      currentPlayerIndex: 0,
+      status: "setup",
+      createdAt: new Date(),
+      wicketLayout: STANDARD_9_WICKET_LAYOUT
     }
-  ]);
+  };
 
-  const [currentMatchId, setCurrentMatchId] = useState<string>("match-1");
+  // Set currentMatchId to first available match or default
+  const [currentMatchId, setCurrentMatchId] = useState<string>(() => {
+    return matches.length > 0 ? matches[0].id : defaultMatch.id;
+  });
+
+  // Update currentMatchId when matches data loads from API
+  useEffect(() => {
+    if (allMatches && allMatches.length > 0) {
+      // If current match ID doesn't exist in loaded matches, switch to first match
+      if (!allMatches.find(m => m.id === currentMatchId)) {
+        setCurrentMatchId(allMatches[0].id);
+      }
+    } else if (!isLoadingMatches) {
+      // If no matches loaded and not loading, use default
+      setCurrentMatchId(defaultMatch.id);
+    }
+  }, [allMatches, isLoadingMatches, currentMatchId, defaultMatch.id]);
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
@@ -65,8 +105,20 @@ export default function CroquetGame() {
   const [newMatchPlayers, setNewMatchPlayers] = useState<Player[]>([]);
 
   // Get the currently selected match
-  const match = matches.find(m => m.id === currentMatchId) || matches[0];
+  const match = matches.find(m => m.id === currentMatchId) || defaultMatch;
   
+  // Loading state
+  if (isLoadingMatches) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="text-lg font-medium">Loading matches...</div>
+          <div className="text-sm text-muted-foreground mt-2">Please wait while we fetch your data</div>
+        </div>
+      </div>
+    );
+  }
+
   // Safety check - if no match exists, return early
   if (!match) {
     return <div>Loading...</div>;
@@ -108,27 +160,13 @@ export default function CroquetGame() {
     setNewMatchPlayers(prev => prev.filter(p => p.id !== playerId));
   };
 
-  // Function to create the match with players
-  const createMatchWithPlayers = () => {
-    // Generate a date-based ID (YYMMDD format)
-    const today = new Date();
-    const dateStr = today.getFullYear().toString().slice(-2) + 
-                   (today.getMonth() + 1).toString().padStart(2, '0') + 
-                   today.getDate().toString().padStart(2, '0');
-    
-    // Use functional update to prevent race conditions
-    setMatches(prev => {
-      // Count existing matches with today's date to get the next number
-      const todayMatches = prev.filter(m => m.id.includes(`match-${dateStr}`));
-      const nextNumber = todayMatches.length + 1;
-      
-      const newMatchId = `match-${dateStr}-${nextNumber}`;
-      const newMatch: Match = {
-        id: newMatchId,
+  // Function to create the match with players using API
+  const createMatchWithPlayers = async () => {
+    try {
+      const newMatchData: InsertMatch = {
         isShared: false,
         spectatorCount: 0,
         game: {
-          id: `game-${dateStr}-${nextNumber}`,
           players: [...newMatchPlayers],
           currentPlayerIndex: 0,
           status: "setup",
@@ -136,37 +174,37 @@ export default function CroquetGame() {
           wicketLayout: STANDARD_9_WICKET_LAYOUT
         }
       };
+
+      const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
       
       // Set the current match to the new one and close dialog
-      setCurrentMatchId(newMatchId);
+      setCurrentMatchId(createdMatch.id);
       setNewMatchDialogOpen(false);
       setNewMatchPlayers([]);
-      return [...prev, newMatch];
-    });
-  };
-
-  // Function to delete a match
-  const deleteMatch = (matchId: string) => {
-    if (matches.length === 1) return; // Don't delete the last match
-    
-    setMatches(prev => prev.filter(m => m.id !== matchId));
-    
-    // If we deleted the current match, switch to the first remaining match
-    if (matchId === currentMatchId) {
-      const remainingMatches = matches.filter(m => m.id !== matchId);
-      if (remainingMatches.length > 0) {
-        setCurrentMatchId(remainingMatches[0].id);
-      }
+    } catch (error) {
+      console.error('Failed to create match:', error);
+      // Handle error - could show a toast or error message
     }
   };
 
-  // Function to update the current match
-  const updateCurrentMatch = (updates: Partial<Match>) => {
-    setMatches(prev => prev.map(m => 
-      m.id === currentMatchId 
-        ? { ...m, ...updates }
-        : m
-    ));
+  // Function to delete a match (temporarily disabled - would need DELETE API endpoint)
+  const deleteMatch = (matchId: string) => {
+    console.log('Delete match functionality would require DELETE API endpoint:', matchId);
+    // TODO: Implement DELETE /api/matches/:id endpoint and mutation
+    // For now, match deletion is disabled to maintain data integrity
+  };
+
+  // Function to update the current match using API
+  const updateCurrentMatch = async (updates: Partial<Match>) => {
+    try {
+      await updateMatchMutation.mutateAsync({
+        id: currentMatchId,
+        updates
+      });
+    } catch (error) {
+      console.error('Failed to update match:', error);
+      // Handle error - could show a toast or error message
+    }
   };
 
   // Function to generate display name for a match
@@ -442,7 +480,7 @@ export default function CroquetGame() {
         </Card>
 
         <Tabs defaultValue="game" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className={`grid w-full ${user ? 'grid-cols-5' : 'grid-cols-4'}`}>
             <TabsTrigger value="game" className="flex items-center gap-2">
               <Users className="w-4 h-4" />
               Game
@@ -451,6 +489,12 @@ export default function CroquetGame() {
               <Map className="w-4 h-4" />
               Field
             </TabsTrigger>
+            {user && (
+              <TabsTrigger value="history" className="flex items-center gap-2" data-testid="tab-history">
+                <History className="w-4 h-4" />
+                History
+              </TabsTrigger>
+            )}
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Settings className="w-4 h-4" />
               Settings
@@ -693,6 +737,102 @@ export default function CroquetGame() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {user && (
+            <TabsContent value="history" className="space-y-6" data-testid="content-history">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <History className="w-5 h-5" />
+                    Match History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {isLoadingHistory ? (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="text-center">
+                        <div className="text-sm text-muted-foreground">Loading your match history...</div>
+                      </div>
+                    </div>
+                  ) : userMatches && userMatches.length > 0 ? (
+                    <div className="space-y-3">
+                      {userMatches.map((dbMatch: DbMatch) => {
+                        const gameState = dbMatch.gameState as Game;
+                        const players = gameState.players;
+                        const winner = players.find(p => p.isFinished);
+                        const statusColor = dbMatch.status === 'finished' ? 'text-green-600' : 
+                                          dbMatch.status === 'playing' ? 'text-blue-600' : 'text-yellow-600';
+
+                        return (
+                          <div 
+                            key={dbMatch.id} 
+                            className="p-4 border rounded-lg hover-elevate cursor-pointer"
+                            onClick={() => setCurrentMatchId(dbMatch.id)}
+                            data-testid={`history-match-${dbMatch.id}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <Calendar className="w-4 h-4 text-muted-foreground" />
+                                  <span className="text-sm text-muted-foreground">
+                                    {new Date(dbMatch.createdAt).toLocaleDateString()} at {new Date(dbMatch.createdAt).toLocaleTimeString()}
+                                  </span>
+                                  <span className={`text-xs font-medium capitalize ${statusColor}`}>
+                                    {dbMatch.status}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="font-medium">Players:</span>
+                                  <div className="flex gap-1">
+                                    {players.map((player, index) => (
+                                      <span 
+                                        key={player.id}
+                                        className="text-sm"
+                                        style={{ color: player.color }}
+                                      >
+                                        {player.name}{index < players.length - 1 ? ',' : ''}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                                {winner && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm text-muted-foreground">Winner:</span>
+                                    <span 
+                                      className="text-sm font-medium"
+                                      style={{ color: winner.color }}
+                                    >
+                                      {winner.name}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="text-right">
+                                <div className="text-xs text-muted-foreground">
+                                  {players.length} players
+                                </div>
+                                {dbMatch.isShared && (
+                                  <div className="text-xs text-blue-600">Shared</div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <History className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                      <div className="text-sm text-muted-foreground mb-2">No match history yet</div>
+                      <div className="text-xs text-muted-foreground">
+                        Play some matches to see your history here
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
         </Tabs>
 
         <MatchShare
