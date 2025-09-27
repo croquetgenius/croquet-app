@@ -1,27 +1,27 @@
 import { z } from "zod";
 
 // Official 9-wicket croquet layout per USCA standards
-// Double diamond pattern with stakes at opposite ends
+// Double diamond pattern - True square diamonds with equal offsets from stakes
 // Course: Start stake → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → Turning stake → 9 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → 1 → Start stake
 const STANDARD_9_WICKET_LAYOUT = [
-  // First diamond (wickets 1-4) - Bottom half
-  { wicket: 1, x: 15, y: 75, type: "wicket" as const }, // Bottom left of first diamond
-  { wicket: 2, x: 30, y: 60, type: "wicket" as const }, // Left side moving up
-  { wicket: 3, x: 20, y: 40, type: "wicket" as const }, // Top left of first diamond
-  { wicket: 4, x: 35, y: 25, type: "wicket" as const }, // Top center-left
+  // Bottom diamond (wickets 1-4) - true diamond centered on starting stake at (50,90)
+  { wicket: 1, x: 40, y: 90, type: "wicket" as const }, // Left vertex (10 units west)
+  { wicket: 2, x: 50, y: 80, type: "wicket" as const }, // Top vertex (10 units north)
+  { wicket: 3, x: 60, y: 90, type: "wicket" as const }, // Right vertex (10 units east)  
+  { wicket: 4, x: 50, y: 100, type: "wicket" as const }, // Bottom vertex (10 units south)
   
-  // Second diamond (wickets 5-8) - Top half
-  { wicket: 5, x: 65, y: 25, type: "wicket" as const }, // Top center-right
-  { wicket: 6, x: 80, y: 40, type: "wicket" as const }, // Top right of second diamond
-  { wicket: 7, x: 70, y: 60, type: "wicket" as const }, // Right side moving down
-  { wicket: 8, x: 85, y: 75, type: "wicket" as const }, // Bottom right of second diamond
+  // Top diamond (wickets 5-8) - true diamond centered on turning stake at (50,10)
+  { wicket: 5, x: 40, y: 10, type: "wicket" as const }, // Left vertex (10 units west)
+  { wicket: 6, x: 50, y: 20, type: "wicket" as const }, // Bottom vertex (10 units south)
+  { wicket: 7, x: 60, y: 10, type: "wicket" as const }, // Right vertex (10 units east)
+  { wicket: 8, x: 50, y: 0, type: "wicket" as const }, // Top vertex (10 units north)
   
-  // Center wicket (turning point between diamonds)
-  { wicket: 9, x: 50, y: 50, type: "wicket" as const }, // Center of field
+  // Center wicket (overlap point between both diamonds)
+  { wicket: 9, x: 50, y: 50, type: "wicket" as const }, // Center where diamonds overlap
   
-  // Stakes at opposite ends (proper USCA layout)
-  { wicket: 0, x: 50, y: 90, type: "stake" as const }, // Starting stake (bottom center)
-  { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top center)
+  // Stakes at official boundary positions
+  { wicket: 0, x: 50, y: 90, type: "stake" as const }, // Starting stake (bottom boundary)
+  { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top boundary)
 ];
 
 // Croquet Game Data Model
