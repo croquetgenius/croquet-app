@@ -2,28 +2,33 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Play, Pause, RotateCcw, Share2, Users } from "lucide-react";
+import { Ball, Player, GameMode } from "@shared/schema";
 
 interface GameControlsProps {
   gameStatus: "setup" | "playing" | "finished";
-  currentPlayerName: string;
+  currentBall?: Ball; // Current ball in turn
+  currentBallPlayer?: Player; // Player who owns the current ball
+  gameMode: GameMode;
   playerCount: number;
   spectatorCount?: number;
   onStartGame?: () => void;
   onResetGame?: () => void;
   onShareMatch?: () => void;
-  onNextPlayer?: () => void;
+  onNextBall?: () => void; // Changed from onNextPlayer
   isSpectatorMode?: boolean;
 }
 
 export default function GameControls({
   gameStatus,
-  currentPlayerName,
+  currentBall,
+  currentBallPlayer,
+  gameMode,
   playerCount,
   spectatorCount = 0,
   onStartGame,
   onResetGame,
   onShareMatch,
-  onNextPlayer,
+  onNextBall,
   isSpectatorMode = false
 }: GameControlsProps) {
   const handleStartGame = () => {
@@ -47,10 +52,10 @@ export default function GameControls({
     }
   };
 
-  const handleNextPlayer = () => {
-    if (onNextPlayer) {
-      onNextPlayer();
-      console.log("Next player turn");
+  const handleNextBall = () => {
+    if (onNextBall) {
+      onNextBall();
+      console.log(`Next ball turn - was ${currentBall?.colorName}`);
     }
   };
 
@@ -84,18 +89,31 @@ export default function GameControls({
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm text-muted-foreground">Current Turn</div>
-                <div className="font-semibold text-croquet-active" data-testid="current-player-display">
-                  {currentPlayerName}
+                <div className="font-semibold text-croquet-active" data-testid="current-ball-display">
+                  {currentBall ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-4 h-4 rounded-full border border-white"
+                        style={{ backgroundColor: currentBall.color }}
+                      />
+                      <span>{currentBall.colorName} ball</span>
+                      {currentBallPlayer && (
+                        <span className="text-sm text-muted-foreground">({currentBallPlayer.name})</span>
+                      )}
+                    </div>
+                  ) : (
+                    <span>No ball selected</span>
+                  )}
                 </div>
               </div>
               {!isSpectatorMode && (
                 <Button 
                   variant="outline"
                   size="sm"
-                  onClick={handleNextPlayer}
-                  data-testid="button-next-player"
+                  onClick={handleNextBall}
+                  data-testid="button-next-ball"
                 >
-                  Next Player
+                  Next Ball
                 </Button>
               )}
             </div>

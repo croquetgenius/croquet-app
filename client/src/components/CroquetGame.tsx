@@ -74,8 +74,11 @@ export default function CroquetGame() {
     spectatorCount: 0,
     game: {
       id: "default-game", 
+      mode: "singles",
       players: [],
-      currentPlayerIndex: 0,
+      balls: [],
+      turnOrder: [],
+      currentBallIndex: 0,
       status: "setup",
       createdAt: new Date(),
       wicketLayout: STANDARD_9_WICKET_LAYOUT
@@ -297,7 +300,7 @@ export default function CroquetGame() {
       game: {
         ...match.game,
         status: "setup",
-        currentPlayerIndex: 0,
+        currentBallIndex: 0,
         players: match.game.players.map(p => ({
           ...p,
           wicket: 1,
@@ -363,11 +366,11 @@ export default function CroquetGame() {
     });
   };
 
-  const nextPlayer = () => {
+  const nextBall = () => {
     updateCurrentMatch({
       game: {
         ...match.game,
-        currentPlayerIndex: (match.game.currentPlayerIndex + 1) % match.game.players.length
+        currentBallIndex: (match.game.currentBallIndex + 1) % match.game.turnOrder.length
       }
     });
   };
@@ -413,7 +416,10 @@ export default function CroquetGame() {
     });
   };
 
-  const currentPlayer = match.game.players[match.game.currentPlayerIndex];
+  // Ball-based turn logic
+  const currentBallId = match.game.turnOrder[match.game.currentBallIndex];
+  const currentBall = match.game.balls?.find(ball => ball.id === currentBallId);
+  const currentBallPlayer = currentBall ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : null;
   const selectedPlayer = selectedPlayerId ? match.game.players.find(p => p.id === selectedPlayerId) : null;
 
   return (
@@ -622,7 +628,8 @@ export default function CroquetGame() {
                     <PlayerCard
                       key={player.id}
                       player={player}
-                      isCurrentPlayer={index === match.game.currentPlayerIndex}
+                      isCurrentTurn={currentBallPlayer?.id === player.id}
+                      currentBallId={currentBallId}
                       isSelectedPlayer={selectedPlayerId === player.id}
                       allPlayers={match.game.players}
                       onAdvanceWicket={() => advanceWicket(player.id)}
@@ -638,13 +645,15 @@ export default function CroquetGame() {
               <div className="space-y-4">
                 <GameControls
                   gameStatus={match.game.status}
-                  currentPlayerName={currentPlayer?.name || ""}
+                  currentBall={currentBall}
+                  currentBallPlayer={currentBallPlayer}
+                  gameMode={match.game.mode}
                   playerCount={match.game.players.length}
                   spectatorCount={match.spectatorCount}
                   onStartGame={startGame}
                   onResetGame={resetGame}
                   onShareMatch={() => setShareDialogOpen(true)}
-                  onNextPlayer={nextPlayer}
+                  onNextBall={nextBall}
                 />
               </div>
             </div>
