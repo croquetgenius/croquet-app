@@ -76,6 +76,11 @@
   --chart-4: 280 50% 50%;
   --chart-5: 20 70% 55%;
 
+  /* Croquet Field Colors */
+  --croquet-field: 120 30% 85%;
+  --croquet-boundary: 120 20% 40%;
+  --croquet-wicket: 0 0% 20%;
+
   --font-sans: Open Sans, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, monospace;
@@ -194,6 +199,11 @@
   --chart-3: 45 90% 70%;
   --chart-4: 280 50% 70%;
   --chart-5: 20 70% 70%;
+
+  /* Croquet Field Colors - Dark Mode */
+  --croquet-field: 120 15% 25%;
+  --croquet-boundary: 120 25% 60%;
+  --croquet-wicket: 0 0% 85%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
