@@ -129,19 +129,47 @@ const STANDARD_9_WICKET_LAYOUT = [
 ];
 
 // Croquet Game Data Model
+
+// Ball entity - tracks individual ball progress through course
+export const ballSchema = z.object({
+  id: z.string(),
+  playerId: z.string(), // Which player controls this ball
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color"), // Ball color (hex code)
+  colorName: z.string(), // Display name: "Blue", "Red", "Black", "Yellow"
+  wicket: z.number().min(1).max(9), // Current wicket position (1-9)
+  isFinished: z.boolean().default(false), // Has completed all 9 wickets
+  deadOn: z.array(z.string()).default([]), // Array of ball IDs this ball is dead on
+});
+
+// Team entity for doubles mode
+export const teamSchema = z.object({
+  id: z.string(),
+  name: z.string(), // "Team A", "Team B"
+  playerIds: z.array(z.string()).length(2), // Two players per team in doubles
+  ballIds: z.array(z.string()).length(2), // Two balls per team in doubles
+  isFinished: z.boolean().default(false), // Both balls completed course
+});
+
+// Player entity - human participants
 export const playerSchema = z.object({
   id: z.string(),
   name: z.string().min(1, "Player name is required"),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color").default("#3b82f6"), // Player's chosen color (hex code)
-  wicket: z.number().min(1).max(9), // Current wicket position (1-9)
-  isFinished: z.boolean().default(false), // Has completed all 9 wickets
-  deadOn: z.array(z.string()).default([]), // Array of player IDs this player is dead on
+  teamId: z.string().optional(), // Only used in doubles mode
+  ballIds: z.array(z.string()), // 1 ball in doubles, 2 balls in singles
 });
 
-export const gameSchema = z.object({
+// Game modes
+export const gameModeSchema = z.enum(["singles", "doubles"]);
+
+// Base game schema without validation constraints
+const baseGameSchema = z.object({
   id: z.string(),
-  players: z.array(playerSchema).min(2, "At least 2 players required"),
-  currentPlayerIndex: z.number().min(0),
+  mode: gameModeSchema, // "singles" or "doubles"
+  players: z.array(playerSchema),
+  balls: z.array(ballSchema),
+  teams: z.array(teamSchema).optional(), // Only used in doubles mode
+  currentBallIndex: z.number().min(0), // Which ball's turn it is
+  turnOrder: z.array(z.string()), // Ball IDs in turn order
   status: z.enum(["setup", "playing", "finished"]).default("setup"),
   createdAt: z.date().default(() => new Date()),
   wicketLayout: z.array(z.object({
@@ -150,6 +178,339 @@ export const gameSchema = z.object({
     y: z.number(), // Position on field map (percentage)
     type: z.enum(["wicket", "stake"]).default("wicket"),
   })).default(STANDARD_9_WICKET_LAYOUT),
+});
+
+// Game schema with comprehensive validation constraints
+export const gameSchema = baseGameSchema.superRefine((game, ctx) => {
+  const playerIds = new Set(game.players.map(p => p.id));
+  const ballIds = new Set(game.balls.map(b => b.id));
+  const teamIds = game.teams ? new Set(game.teams.map(t => t.id)) : new Set();
+  
+  // Validate mode-specific constraints
+  if (game.mode === "singles") {
+    // Must have exactly 2 players
+    if (game.players.length !== 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Singles mode requires exactly 2 players"
+      });
+    }
+    // Must have exactly 4 balls (2 per player)
+    if (game.balls.length !== 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Singles mode requires exactly 4 balls"
+      });
+    }
+    // Each player must have exactly 2 balls
+    for (const player of game.players) {
+      if (player.ballIds.length !== 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} must control exactly 2 balls in singles mode`
+        });
+      }
+    }
+    // No teams in singles mode
+    if (game.teams && game.teams.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Singles mode cannot have teams"
+      });
+    }
+    // Players should not have teamId in singles
+    for (const player of game.players) {
+      if (player.teamId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} cannot have teamId in singles mode`
+        });
+      }
+    }
+  }
+  
+  if (game.mode === "doubles") {
+    // Must have exactly 4 players
+    if (game.players.length !== 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Doubles mode requires exactly 4 players"
+      });
+    }
+    // Must have exactly 4 balls (1 per player)
+    if (game.balls.length !== 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Doubles mode requires exactly 4 balls"
+      });
+    }
+    // Must have exactly 2 teams
+    if (!game.teams || game.teams.length !== 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Doubles mode requires exactly 2 teams"
+      });
+    }
+    // Each player must have exactly 1 ball and a teamId
+    for (const player of game.players) {
+      if (player.ballIds.length !== 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} must control exactly 1 ball in doubles mode`
+        });
+      }
+      if (!player.teamId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} must have a teamId in doubles mode`
+        });
+      }
+    }
+    // Each team must have exactly 2 players and 2 balls with no duplicates
+    if (game.teams) {
+      for (const team of game.teams) {
+        if (team.playerIds.length !== 2 || team.ballIds.length !== 2) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} must have exactly 2 players and 2 balls`
+          });
+        }
+        
+        // Check for duplicate player IDs in team
+        const uniquePlayerIds = new Set(team.playerIds);
+        if (uniquePlayerIds.size !== team.playerIds.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} has duplicate player IDs`
+          });
+        }
+        
+        // Check for duplicate ball IDs in team
+        const uniqueBallIds = new Set(team.ballIds);
+        if (uniqueBallIds.size !== team.ballIds.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} has duplicate ball IDs`
+          });
+        }
+        
+        // Verify team ballIds exactly matches union of team players' ballIds
+        const teamPlayerBalls = new Set<string>();
+        for (const playerId of team.playerIds) {
+          const player = game.players.find(p => p.id === playerId);
+          if (player) {
+            for (const ballId of player.ballIds) {
+              teamPlayerBalls.add(ballId);
+            }
+          }
+        }
+        
+        // Team ballIds must exactly match what the team's players own
+        if (teamPlayerBalls.size !== team.ballIds.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} ballIds count doesn't match players' balls`
+          });
+        }
+        
+        for (const ballId of team.ballIds) {
+          if (!teamPlayerBalls.has(ballId)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Team ${team.name} lists ball ${ballId} not owned by team players`
+            });
+          }
+        }
+        
+        for (const ballId of Array.from(teamPlayerBalls)) {
+          if (!team.ballIds.includes(ballId)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Team ${team.name} missing ball ${ballId} owned by team players`
+            });
+          }
+        }
+      }
+    }
+  }
+  
+  // Validate referential integrity
+  // All ball.playerId must reference existing players
+  for (const ball of game.balls) {
+    if (!playerIds.has(ball.playerId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Ball ${ball.id} references non-existent player ${ball.playerId}`
+      });
+    }
+  }
+  
+  // All player.ballIds must reference existing balls
+  for (const player of game.players) {
+    for (const ballId of player.ballIds) {
+      if (!ballIds.has(ballId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} references non-existent ball ${ballId}`
+        });
+      }
+    }
+    // If player has teamId, team must exist
+    if (player.teamId && !teamIds.has(player.teamId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Player ${player.name} references non-existent team ${player.teamId}`
+      });
+    }
+  }
+  
+  // Team referential integrity
+  if (game.teams) {
+    for (const team of game.teams) {
+      // All team.playerIds must reference existing players
+      for (const playerId of team.playerIds) {
+        if (!playerIds.has(playerId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} references non-existent player ${playerId}`
+          });
+        }
+      }
+      // All team.ballIds must reference existing balls
+      for (const ballId of team.ballIds) {
+        if (!ballIds.has(ballId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} references non-existent ball ${ballId}`
+          });
+        }
+      }
+    }
+  }
+  
+  // Turn order must be a proper permutation of all ball IDs
+  const turnOrderSet = new Set(game.turnOrder);
+  if (turnOrderSet.size !== game.turnOrder.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Turn order contains duplicate ball IDs"
+    });
+  }
+  
+  // Turn order must contain valid ball IDs
+  for (const ballId of game.turnOrder) {
+    if (!ballIds.has(ballId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Turn order references non-existent ball ${ballId}`
+      });
+    }
+  }
+  
+  // Turn order must include all balls exactly once
+  if (game.turnOrder.length !== game.balls.length || turnOrderSet.size !== ballIds.size) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Turn order must include all balls exactly once"
+    });
+  }
+  
+  // Check if turnOrder contains all ballIds (convert Set to Array for iteration)
+  for (const ballId of Array.from(ballIds)) {
+    if (!turnOrderSet.has(ballId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Ball ${ballId} is missing from turn order`
+      });
+    }
+  }
+  
+  // Validate ownership consistency: ball.playerId must match player.ballIds
+  for (const ball of game.balls) {
+    const owningPlayer = game.players.find(p => p.id === ball.playerId);
+    if (owningPlayer && !owningPlayer.ballIds.includes(ball.id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Ball ${ball.id} claims owner ${ball.playerId} but player doesn't list this ball`
+      });
+    }
+  }
+  
+  // Validate reverse ownership: player.ballIds must reference balls that claim them
+  for (const player of game.players) {
+    for (const ballId of player.ballIds) {
+      const ball = game.balls.find(b => b.id === ballId);
+      if (ball && ball.playerId !== player.id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Player ${player.name} lists ball ${ballId} but ball claims different owner`
+        });
+      }
+    }
+  }
+  
+  // Validate team cross-consistency in doubles mode
+  if (game.mode === "doubles" && game.teams) {
+    for (const team of game.teams) {
+      // All players in team.playerIds must reference this team
+      for (const playerId of team.playerIds) {
+        const player = game.players.find(p => p.id === playerId);
+        if (player && player.teamId !== team.id) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Team ${team.name} lists player ${playerId} but player references different team`
+          });
+        }
+      }
+      
+      // All balls in team.ballIds must belong to team members
+      for (const ballId of team.ballIds) {
+        const ball = game.balls.find(b => b.id === ballId);
+        if (ball) {
+          const ballOwner = game.players.find(p => p.id === ball.playerId);
+          if (!ballOwner || ballOwner.teamId !== team.id) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Team ${team.name} lists ball ${ballId} but ball owner is not on this team`
+            });
+          }
+        }
+      }
+    }
+    
+    // Validate reverse team consistency: players with teamId must be listed by that team
+    for (const player of game.players) {
+      if (player.teamId) {
+        const team = game.teams.find(t => t.id === player.teamId);
+        if (team && !team.playerIds.includes(player.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Player ${player.name} references team ${player.teamId} but team doesn't list this player`
+          });
+        }
+      }
+    }
+  }
+  
+  // Validate currentBallIndex is within valid bounds
+  if (game.currentBallIndex < 0 || game.currentBallIndex >= game.turnOrder.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `currentBallIndex ${game.currentBallIndex} is out of bounds for turnOrder length ${game.turnOrder.length}`
+    });
+  }
+  
+  // Ball deadness references must be valid ball IDs
+  for (const ball of game.balls) {
+    for (const deadBallId of ball.deadOn) {
+      if (!ballIds.has(deadBallId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Ball ${ball.id} is dead on non-existent ball ${deadBallId}`
+        });
+      }
+    }
+  }
 });
 
 export const matchSchema = z.object({
@@ -162,24 +523,69 @@ export const matchSchema = z.object({
 
 // Insert schemas
 export const insertPlayerSchema = playerSchema.omit({ id: true });
-export const insertGameSchema = gameSchema.omit({ id: true, createdAt: true });
+export const insertGameSchema = baseGameSchema.omit({ id: true, createdAt: true });
 export const insertMatchSchema = matchSchema.omit({ id: true });
 
 // Export the layout constant for use in components
 export { STANDARD_9_WICKET_LAYOUT };
 
-// Utility function to get available colors (not used by existing players)
+// Traditional croquet ball colors and their hex values
+export const CROQUET_BALL_COLORS = {
+  Blue: "#0066cc",
+  Red: "#dc2626", 
+  Black: "#1f2937",
+  Yellow: "#eab308"
+} as const;
+
+// Standard croquet ball configurations
+export const SINGLES_BALL_SETUP = [
+  { colorName: "Blue", color: CROQUET_BALL_COLORS.Blue },
+  { colorName: "Black", color: CROQUET_BALL_COLORS.Black },
+  { colorName: "Red", color: CROQUET_BALL_COLORS.Red },
+  { colorName: "Yellow", color: CROQUET_BALL_COLORS.Yellow }
+] as const;
+
+export const DOUBLES_BALL_SETUP = [
+  { colorName: "Blue", color: CROQUET_BALL_COLORS.Blue },
+  { colorName: "Red", color: CROQUET_BALL_COLORS.Red },
+  { colorName: "Black", color: CROQUET_BALL_COLORS.Black },
+  { colorName: "Yellow", color: CROQUET_BALL_COLORS.Yellow }
+] as const;
+
+// Legacy utility function for backward compatibility (returns hex strings)
 export const getAvailablePlayerColors = (existingPlayers: Player[]): string[] => {
-  const usedColors = new Set(existingPlayers.map(p => p.color));
+  // For backward compatibility, return traditional colors as hex strings
   const defaultColors = [
     "#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", 
     "#ec4899", "#06b6d4", "#f97316", "#6b7280", "#84cc16"
   ];
+  
+  // Filter out colors already used by existing players
+  const usedColors = new Set<string>();
+  
+  for (const player of existingPlayers) {
+    // Handle both old and new schema formats
+    if ('color' in player && typeof player.color === 'string') {
+      // Old schema - player has direct color property
+      usedColors.add(player.color);
+    }
+  }
+  
+  // Return colors not already in use
   return defaultColors.filter(color => !usedColors.has(color));
 };
 
+// Utility function to get available ball colors (not used by existing balls)
+export const getAvailableBallColors = (existingBalls: Ball[]): typeof SINGLES_BALL_SETUP[number][] => {
+  const usedColors = new Set(existingBalls.map(b => b.color));
+  return SINGLES_BALL_SETUP.filter(ballColor => !usedColors.has(ballColor.color));
+};
+
 // Types
+export type Ball = z.infer<typeof ballSchema>;
+export type Team = z.infer<typeof teamSchema>;
 export type Player = z.infer<typeof playerSchema>;
+export type GameMode = z.infer<typeof gameModeSchema>;
 export type Game = z.infer<typeof gameSchema>;
 export type Match = z.infer<typeof matchSchema>;
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
