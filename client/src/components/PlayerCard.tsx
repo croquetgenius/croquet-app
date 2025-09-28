@@ -1,4 +1,4 @@
-import { Player } from "@shared/schema";
+import { Player, Ball, Team, GameMode } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,40 +6,50 @@ import { Crown, Target, Skull, Plus, Minus } from "lucide-react";
 
 interface PlayerCardProps {
   player: Player;
-  isCurrentPlayer?: boolean;
+  playerBalls: Ball[]; // All balls for this player
+  team?: Team; // Team info for doubles mode
+  gameMode: GameMode;
+  isCurrentTurn?: boolean; // Is any of this player's balls the current turn
+  currentBallId?: string; // Which specific ball is currently active
   isSelectedPlayer?: boolean;
-  onAdvanceWicket?: () => void;
-  onRetreatWicket?: () => void;
+  onAdvanceBallWicket?: (ballId: string) => void;
+  onRetreatBallWicket?: (ballId: string) => void;
   onSelectPlayer?: () => void;
-  onMarkDead?: (targetPlayerId: string) => void;
-  onRemoveDead?: (targetPlayerId: string) => void;
-  allPlayers?: Player[];
+  onMarkBallDead?: (ballId: string, targetBallId: string) => void;
+  onRemoveBallDead?: (ballId: string, targetBallId: string) => void;
+  allBalls?: Ball[]; // All balls in the game for deadness management
   isSpectatorMode?: boolean;
 }
 
 export default function PlayerCard({ 
   player, 
-  isCurrentPlayer = false,
+  playerBalls,
+  team,
+  gameMode,
+  isCurrentTurn = false,
+  currentBallId,
   isSelectedPlayer = false,
-  onAdvanceWicket,
-  onRetreatWicket,
+  onAdvanceBallWicket,
+  onRetreatBallWicket,
   onSelectPlayer,
-  onMarkDead,
-  onRemoveDead,
-  allPlayers = [],
+  onMarkBallDead,
+  onRemoveBallDead,
+  allBalls = [],
   isSpectatorMode = false
 }: PlayerCardProps) {
-  const handleAdvanceWicket = () => {
-    if (onAdvanceWicket) {
-      onAdvanceWicket();
-      console.log(`Advanced ${player.name} to next wicket`);
+  const handleAdvanceBallWicket = (ballId: string) => {
+    if (onAdvanceBallWicket) {
+      onAdvanceBallWicket(ballId);
+      const ball = playerBalls.find(b => b.id === ballId);
+      console.log(`Advanced ball ${ball?.colorName} for ${player.name} to next wicket`);
     }
   };
 
-  const handleRetreatWicket = () => {
-    if (onRetreatWicket) {
-      onRetreatWicket();
-      console.log(`Retreated ${player.name} to previous wicket`);
+  const handleRetreatBallWicket = (ballId: string) => {
+    if (onRetreatBallWicket) {
+      onRetreatBallWicket(ballId);
+      const ball = playerBalls.find(b => b.id === ballId);
+      console.log(`Retreated ball ${ball?.colorName} for ${player.name} to previous wicket`);
     }
   };
 
@@ -50,27 +60,34 @@ export default function PlayerCard({
     }
   };
 
-  const handleMarkDead = (targetId: string) => {
-    if (onMarkDead) {
-      onMarkDead(targetId);
-      console.log(`Marked ${player.name} as dead on player ${targetId}`);
+  const handleMarkBallDead = (ballId: string, targetBallId: string) => {
+    if (onMarkBallDead) {
+      onMarkBallDead(ballId, targetBallId);
+      const ball = playerBalls.find(b => b.id === ballId);
+      const targetBall = allBalls.find(b => b.id === targetBallId);
+      console.log(`Marked ball ${ball?.colorName} for ${player.name} as dead on ball ${targetBall?.colorName}`);
     }
   };
 
-  const handleRemoveDead = (targetId: string) => {
-    if (onRemoveDead) {
-      onRemoveDead(targetId);
-      console.log(`Removed deadness for ${player.name} on player ${targetId}`);
+  const handleRemoveBallDead = (ballId: string, targetBallId: string) => {
+    if (onRemoveBallDead) {
+      onRemoveBallDead(ballId, targetBallId);
+      const ball = playerBalls.find(b => b.id === ballId);
+      const targetBall = allBalls.find(b => b.id === targetBallId);
+      console.log(`Removed deadness for ball ${ball?.colorName} for ${player.name} on ball ${targetBall?.colorName}`);
     }
   };
+
+  // Helper function to check if player is finished (all balls completed)
+  const isPlayerFinished = playerBalls?.every(ball => ball.isFinished) ?? false;
 
   return (
     <Card 
       className={`
         transition-all cursor-pointer hover-elevate
-        ${isCurrentPlayer ? 'ring-2 ring-croquet-active bg-croquet-active/5' : ''}
+        ${isCurrentTurn ? 'ring-2 ring-croquet-active bg-croquet-active/5' : ''}
         ${isSelectedPlayer ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-950/20' : ''}
-        ${player.isFinished ? 'bg-croquet-completed/10' : ''}
+        ${isPlayerFinished ? 'bg-croquet-completed/10' : ''}
       `}
       onClick={handleSelectPlayer}
       data-testid={`player-card-${player.id}`}
@@ -78,19 +95,13 @@ export default function PlayerCard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2">
-            <div
-              className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
-              style={{ backgroundColor: player.color }}
-              title={`${player.name}'s color`}
-              data-testid={`player-color-indicator-${player.id}`}
-            />
             <h3 className="font-semibold text-lg" data-testid={`player-name-${player.id}`}>
               {player.name}
             </h3>
-            {isCurrentPlayer && (
+            {isCurrentTurn && (
               <Crown className="w-4 h-4 text-croquet-active" data-testid="current-player-indicator" />
             )}
-            {player.isFinished && (
+            {isPlayerFinished && (
               <Badge variant="secondary" className="bg-croquet-completed/20 text-croquet-completed">
                 Finished
               </Badge>
@@ -98,104 +109,162 @@ export default function PlayerCard({
           </div>
         </div>
 
+        {/* Team Information for Doubles Mode */}
+        {gameMode === "doubles" && team && (
+          <div className="mb-3">
+            <Badge variant="outline" className="text-xs" data-testid={`team-info-${player.id}`}>
+              {team.name}
+            </Badge>
+          </div>
+        )}
+
         <div className="space-y-3">
-          {/* Wicket Status */}
-          <div className="flex items-center justify-between">
+          {/* Ball Status - Multiple balls per player */}
+          <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-croquet-wicket" />
-              <span className="text-sm text-muted-foreground">Wicket:</span>
+              <span className="text-sm text-muted-foreground">
+                {gameMode === "singles" ? "Balls:" : "Ball:"}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <Badge 
-                variant={player.isFinished ? "secondary" : "default"}
-                className={player.isFinished ? "bg-croquet-completed/20 text-croquet-completed" : ""}
-                data-testid={`player-wicket-${player.id}`}
-              >
-                {player.isFinished ? "Complete" : `${player.wicket}/9`}
-              </Badge>
-              {!isSpectatorMode && isSelectedPlayer && (
-                <div className="flex items-center gap-1">
-                  <Button 
-                    size="sm" 
-                    variant="outline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRetreatWicket();
-                    }}
-                    disabled={player.wicket === 0}
-                    data-testid={`retreat-wicket-${player.id}`}
-                  >
-                    <Minus className="w-3 h-3" />
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAdvanceWicket();
-                    }}
-                    disabled={player.isFinished}
-                    data-testid={`advance-wicket-${player.id}`}
-                  >
-                    <Plus className="w-3 h-3" />
-                  </Button>
+            {playerBalls?.map((ball) => (
+              <div key={ball.id} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-4 h-4 rounded-full border-2 border-white shadow-sm"
+                    style={{ backgroundColor: ball.color }}
+                    title={`${ball.colorName} ball`}
+                    data-testid={`ball-color-${ball.id}`}
+                  />
+                  <span className="text-sm font-medium">{ball.colorName}</span>
+                  {currentBallId === ball.id && (
+                    <Crown className="w-3 h-3 text-croquet-active" title="Current turn" />
+                  )}
                 </div>
-              )}
-            </div>
+                <div className="flex items-center gap-2">
+                  <Badge 
+                    variant={ball.isFinished ? "secondary" : "default"}
+                    className={ball.isFinished ? "bg-croquet-completed/20 text-croquet-completed" : ""}
+                    data-testid={`ball-wicket-${ball.id}`}
+                  >
+                    {ball.isFinished ? "Complete" : `${ball.wicket}/9`}
+                  </Badge>
+                  {!isSpectatorMode && isSelectedPlayer && (
+                    <div className="flex items-center gap-1">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRetreatBallWicket(ball.id);
+                        }}
+                        disabled={ball.wicket === 1}
+                        data-testid={`retreat-ball-${ball.id}`}
+                      >
+                        <Minus className="w-3 h-3" />
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvanceBallWicket(ball.id);
+                        }}
+                        disabled={ball.isFinished}
+                        data-testid={`advance-ball-${ball.id}`}
+                      >
+                        <Plus className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Deadness Status */}
-          {player.deadOn && player.deadOn.length > 0 && (
+          {/* Deadness Status - Ball Level */}
+          {playerBalls?.some(ball => ball.deadOn && ball.deadOn.length > 0) && (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Skull className="w-4 h-4 text-croquet-dead" />
-                <span className="text-sm text-muted-foreground">Dead on:</span>
+                <span className="text-sm text-muted-foreground">Ball Deadness:</span>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {(player.deadOn || []).map(deadPlayerId => {
-                  const deadPlayer = allPlayers.find(p => p.id === deadPlayerId);
-                  return deadPlayer ? (
-                    <Badge 
-                      key={deadPlayerId}
-                      variant="destructive"
-                      className="text-xs cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        !isSpectatorMode && handleRemoveDead(deadPlayerId);
-                      }}
-                      data-testid={`dead-on-${deadPlayerId}`}
-                    >
-                      {deadPlayer.name}
-                      {!isSpectatorMode && " ×"}
-                    </Badge>
-                  ) : null;
-                })}
-              </div>
+              {playerBalls?.map(ball => {
+                if (!ball.deadOn || ball.deadOn.length === 0) return null;
+                return (
+                  <div key={ball.id} className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <div
+                        className="w-3 h-3 rounded-full border border-white"
+                        style={{ backgroundColor: ball.color }}
+                      />
+                      <span>{ball.colorName} dead on:</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 ml-5">
+                      {ball.deadOn.map(deadBallId => {
+                        const deadBall = allBalls.find(b => b.id === deadBallId);
+                        return deadBall ? (
+                          <Badge 
+                            key={deadBallId}
+                            variant="destructive"
+                            className="text-xs cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              !isSpectatorMode && handleRemoveBallDead(ball.id, deadBallId);
+                            }}
+                            data-testid={`ball-dead-on-${deadBallId}`}
+                          >
+                            {deadBall.colorName}
+                            {!isSpectatorMode && " ×"}
+                          </Badge>
+                        ) : null;
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {/* Deadness Controls */}
-          {!isSpectatorMode && isSelectedPlayer && allPlayers.length > 1 && (
-            <div className="space-y-2">
-              <span className="text-sm text-muted-foreground">Mark dead on:</span>
-              <div className="flex flex-wrap gap-1">
-                {allPlayers
-                  .filter(p => p.id !== player.id && !(player.deadOn || []).includes(p.id))
-                  .map(otherPlayer => (
-                    <Button
-                      key={otherPlayer.id}
-                      variant="outline"
-                      size="sm"
-                      className="text-xs"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleMarkDead(otherPlayer.id);
-                      }}
-                      data-testid={`mark-dead-${otherPlayer.id}`}
-                    >
-                      {otherPlayer.name}
-                    </Button>
-                  ))}
-              </div>
+          {/* Deadness Controls - Ball Level */}
+          {!isSpectatorMode && isSelectedPlayer && allBalls.length > 1 && (
+            <div className="space-y-3">
+              {playerBalls?.map(ball => {
+                const availableTargets = allBalls.filter(b => 
+                  b.id !== ball.id && 
+                  !(ball.deadOn || []).includes(b.id)
+                );
+                
+                if (availableTargets.length === 0) return null;
+                
+                return (
+                  <div key={ball.id} className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div
+                        className="w-3 h-3 rounded-full border border-white"
+                        style={{ backgroundColor: ball.color }}
+                      />
+                      <span>Mark {ball.colorName} dead on:</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 ml-5">
+                      {availableTargets.map(targetBall => (
+                        <Button
+                          key={targetBall.id}
+                          variant="outline"
+                          size="sm"
+                          className="text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMarkBallDead(ball.id, targetBall.id);
+                          }}
+                          data-testid={`mark-ball-dead-${ball.id}-${targetBall.id}`}
+                        >
+                          {targetBall.colorName}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
