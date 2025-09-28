@@ -120,20 +120,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/matches", async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub; // Optional - can be null for anonymous users
-      const { gameMode, playerNames, teamNames, isShared = false, spectatorCount = 0 } = req.body;
+      const { mode, playerNames, teamNames, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
-      if (!gameMode || !Array.isArray(playerNames)) {
-        return res.status(400).json({ message: "gameMode and playerNames are required" });
+      if (!mode || !Array.isArray(playerNames)) {
+        return res.status(400).json({ message: "mode and playerNames are required" });
       }
       
       let game;
-      if (gameMode === "singles") {
+      if (mode === "singles") {
         if (playerNames.length !== 2) {
           return res.status(400).json({ message: "Singles mode requires exactly 2 player names" });
         }
         game = storage.createSinglesGame([playerNames[0], playerNames[1]]);
-      } else if (gameMode === "doubles") {
+      } else if (mode === "doubles") {
         if (playerNames.length !== 4) {
           return res.status(400).json({ message: "Doubles mode requires exactly 4 player names" });
         }

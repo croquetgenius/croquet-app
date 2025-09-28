@@ -178,6 +178,11 @@ const baseGameSchema = z.object({
     y: z.number(), // Position on field map (percentage)
     type: z.enum(["wicket", "stake"]).default("wicket"),
   })).default(STANDARD_9_WICKET_LAYOUT),
+  // Winner metadata for finished games
+  winnerId: z.string().optional(), // ID of winning player or team
+  winnerName: z.string().optional(), // Display name of winner
+  winnerType: z.enum(["player", "team"]).optional(), // Type of winner
+  finishedAt: z.date().optional(), // When the game finished
 });
 
 // Game schema with comprehensive validation constraints

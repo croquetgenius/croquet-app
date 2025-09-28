@@ -10,6 +10,15 @@ import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, Hi
 import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
+
+// API request types
+interface CreateMatchRequest {
+  mode: GameMode;
+  playerNames: string[];
+  teamNames?: string[];
+  isShared?: boolean;
+  spectatorCount?: number;
+}
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import CroquetField from "./CroquetField";
@@ -38,7 +47,7 @@ export default function CroquetGame() {
 
   // Mutations for match operations
   const createMatchMutation = useMutation({
-    mutationFn: async (matchData: InsertMatch) => {
+    mutationFn: async (matchData: CreateMatchRequest) => {
       const response = await apiRequest('POST', '/api/matches', matchData);
       return response.json();
     },
@@ -203,10 +212,10 @@ export default function CroquetGame() {
           return;
         }
         
-        const newMatchData: InsertMatch = {
+        const newMatchData: CreateMatchRequest = {
           isShared: false,
           spectatorCount: 0,
-          gameMode,
+          mode: gameMode,
           playerNames: [player1.trim(), player2.trim()]
         };
         
@@ -221,10 +230,10 @@ export default function CroquetGame() {
           return;
         }
         
-        const newMatchData: InsertMatch = {
+        const newMatchData: CreateMatchRequest = {
           isShared: false,
           spectatorCount: 0,
-          gameMode,
+          mode: gameMode,
           playerNames: [player1.trim(), player2.trim(), player3.trim(), player4.trim()],
           teamNames: [teamNames[0].trim(), teamNames[1].trim()]
         };
@@ -493,7 +502,7 @@ export default function CroquetGame() {
   // Ball-based turn logic
   const currentBallId = match.game.turnOrder[match.game.currentBallIndex];
   const currentBall = match.game.balls?.find(ball => ball.id === currentBallId);
-  const currentBallPlayer = currentBall ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : null;
+  const currentBallPlayer = currentBall ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
   const selectedPlayer = selectedPlayerId ? match.game.players.find(p => p.id === selectedPlayerId) : null;
 
   return (
@@ -773,13 +782,12 @@ export default function CroquetGame() {
                 <CroquetField
                   players={match.game.players}
                   balls={match.game.balls || []}
-                  teams={match.game.teams}
                   gameMode={match.game.mode}
                   currentBallId={currentBallId}
                   wicketLayout={match.game.wicketLayout}
-                  onWicketClick={(wicketNumber) => {
+                  onBallWicketClick={(ballId: string, wicketNumber: number) => {
                     if (currentBall && match.game.status === "playing" && wicketNumber > currentBall.wicket) {
-                      setBallWicket(currentBall.id, wicketNumber);
+                      setBallWicket(ballId, wicketNumber);
                       console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
                     }
                   }}
@@ -840,21 +848,25 @@ export default function CroquetGame() {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {match.game.players.map((player) => (
-                        <div key={player.id} className="flex items-center justify-between p-2 border rounded">
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="w-4 h-4 rounded-full border border-input"
-                              style={{ backgroundColor: player.color }}
-                              data-testid={`player-color-${player.id}`}
-                            />
-                            <span>{player.name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              (Wicket {player.wicket})
-                            </span>
+                      {match.game.players.map((player) => {
+                        const playerBalls = match.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || [];
+                        const primaryBall = playerBalls[0]; // Use first ball for display
+                        return (
+                          <div key={player.id} className="flex items-center justify-between p-2 border rounded">
+                            <div className="flex items-center gap-2">
+                              <div
+                                className="w-4 h-4 rounded-full border border-input"
+                                style={{ backgroundColor: primaryBall?.color || "#3b82f6" }}
+                                data-testid={`player-color-${player.id}`}
+                              />
+                              <span>{player.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                (Wicket {primaryBall?.wicket || 1})
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -959,7 +971,14 @@ export default function CroquetGame() {
                       {userMatches.map((dbMatch: DbMatch) => {
                         const gameState = dbMatch.gameState as Game;
                         const players = gameState.players;
-                        const winner = players.find(p => p.isFinished);
+                        const balls = gameState.balls || [];
+                        
+                        // Find winner by checking if any player has all their balls finished
+                        const winner = players.find(player => {
+                          const playerBalls = balls.filter(ball => player.ballIds.includes(ball.id));
+                          return playerBalls.length > 0 && playerBalls.every(ball => ball.isFinished);
+                        });
+                        
                         const statusColor = dbMatch.status === 'finished' ? 'text-green-600' : 
                                           dbMatch.status === 'playing' ? 'text-blue-600' : 'text-yellow-600';
 
@@ -984,15 +1003,19 @@ export default function CroquetGame() {
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="font-medium">Players:</span>
                                   <div className="flex gap-1">
-                                    {players.map((player, index) => (
-                                      <span 
-                                        key={player.id}
-                                        className="text-sm"
-                                        style={{ color: player.color }}
-                                      >
-                                        {player.name}{index < players.length - 1 ? ',' : ''}
-                                      </span>
-                                    ))}
+                                    {players.map((player, index) => {
+                                      const playerBalls = balls.filter(ball => player.ballIds.includes(ball.id));
+                                      const primaryBall = playerBalls[0];
+                                      return (
+                                        <span 
+                                          key={player.id}
+                                          className="text-sm"
+                                          style={{ color: primaryBall?.color || "#3b82f6" }}
+                                        >
+                                          {player.name}{index < players.length - 1 ? ',' : ''}
+                                        </span>
+                                      );
+                                    })}
                                   </div>
                                 </div>
                                 {winner && (
@@ -1000,7 +1023,9 @@ export default function CroquetGame() {
                                     <span className="text-sm text-muted-foreground">Winner:</span>
                                     <span 
                                       className="text-sm font-medium"
-                                      style={{ color: winner.color }}
+                                      style={{ 
+                                        color: balls.filter(ball => winner.ballIds.includes(ball.id))[0]?.color || "#3b82f6" 
+                                      }}
                                     >
                                       {winner.name}
                                     </span>
