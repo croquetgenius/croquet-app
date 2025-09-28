@@ -519,11 +519,27 @@ export default function CroquetGame() {
     });
   };
 
-  // Ball-based turn logic
-  const currentBallId = match.game.turnOrder[match.game.currentBallIndex];
-  const currentBall = match.game.balls?.find(ball => ball.id === currentBallId);
-  const currentBallPlayer = currentBall ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
-  const selectedPlayer = selectedPlayerId ? match.game.players.find(p => p.id === selectedPlayerId) : null;
+  // Ball-based turn logic with null checking
+  const currentBallId = match?.game?.turnOrder?.[match.game.currentBallIndex];
+  const currentBall = currentBallId ? match.game.balls?.find(ball => ball.id === currentBallId) : undefined;
+  const currentBallPlayer = currentBall && match.game.players ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
+  const selectedPlayer = selectedPlayerId && match.game.players ? match.game.players.find(p => p.id === selectedPlayerId) : null;
+
+  // Safety check to prevent errors when match is deleted or invalid
+  if (!match || !match.game || !match.game.players || !match.game.balls || !match.game.turnOrder) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto p-4 max-w-6xl">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <div className="text-lg font-medium">Loading croquet game...</div>
+              <div className="text-sm text-muted-foreground mt-2">Please wait while we set up your match</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
