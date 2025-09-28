@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { Ball, Player, GameMode } from "@shared/schema";
 
 interface WicketPosition {
@@ -17,7 +18,7 @@ interface CroquetFieldProps {
   isInteractive?: boolean;
 }
 
-export default function CroquetField({ 
+function CroquetField({ 
   balls, 
   players,
   gameMode,
@@ -26,17 +27,17 @@ export default function CroquetField({
   currentBallId,
   isInteractive = true 
 }: CroquetFieldProps) {
-  const handleBallWicketClick = (ballId: string, wicketNumber: number) => {
+  const handleBallWicketClick = useCallback((ballId: string, wicketNumber: number) => {
     if (isInteractive && onBallWicketClick) {
       onBallWicketClick(ballId, wicketNumber);
       const ball = balls.find(b => b.id === ballId);
       console.log(`Moved ball ${ball?.colorName} to wicket ${wicketNumber}`);
     }
-  };
+  }, [isInteractive, onBallWicketClick, balls]);
 
-  const getBallsAtWicket = (wicketNumber: number) => {
+  const getBallsAtWicket = useCallback((wicketNumber: number) => {
     return balls.filter(ball => ball.wicket === wicketNumber && !ball.isFinished);
-  };
+  }, [balls]);
 
   return (
     <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg p-4">
@@ -143,3 +144,5 @@ export default function CroquetField({
     </div>
   );
 }
+
+export default memo(CroquetField);

@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { Player, Ball, Team, GameMode } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ interface PlayerCardProps {
   isSpectatorMode?: boolean;
 }
 
-export default function PlayerCard({ 
+function PlayerCard({ 
   player, 
   playerBalls,
   team,
@@ -37,46 +38,46 @@ export default function PlayerCard({
   allBalls = [],
   isSpectatorMode = false
 }: PlayerCardProps) {
-  const handleAdvanceBallWicket = (ballId: string) => {
+  const handleAdvanceBallWicket = useCallback((ballId: string) => {
     if (onAdvanceBallWicket) {
       onAdvanceBallWicket(ballId);
       const ball = playerBalls.find(b => b.id === ballId);
       console.log(`Advanced ball ${ball?.colorName} for ${player.name} to next wicket`);
     }
-  };
+  }, [onAdvanceBallWicket, playerBalls, player.name]);
 
-  const handleRetreatBallWicket = (ballId: string) => {
+  const handleRetreatBallWicket = useCallback((ballId: string) => {
     if (onRetreatBallWicket) {
       onRetreatBallWicket(ballId);
       const ball = playerBalls.find(b => b.id === ballId);
       console.log(`Retreated ball ${ball?.colorName} for ${player.name} to previous wicket`);
     }
-  };
+  }, [onRetreatBallWicket, playerBalls, player.name]);
 
-  const handleSelectPlayer = () => {
+  const handleSelectPlayer = useCallback(() => {
     if (onSelectPlayer) {
       onSelectPlayer();
       console.log(`Selected ${player.name} for editing`);
     }
-  };
+  }, [onSelectPlayer, player.name]);
 
-  const handleMarkBallDead = (ballId: string, targetBallId: string) => {
+  const handleMarkBallDead = useCallback((ballId: string, targetBallId: string) => {
     if (onMarkBallDead) {
       onMarkBallDead(ballId, targetBallId);
       const ball = playerBalls.find(b => b.id === ballId);
       const targetBall = allBalls.find(b => b.id === targetBallId);
       console.log(`Marked ball ${ball?.colorName} for ${player.name} as dead on ball ${targetBall?.colorName}`);
     }
-  };
+  }, [onMarkBallDead, playerBalls, allBalls, player.name]);
 
-  const handleRemoveBallDead = (ballId: string, targetBallId: string) => {
+  const handleRemoveBallDead = useCallback((ballId: string, targetBallId: string) => {
     if (onRemoveBallDead) {
       onRemoveBallDead(ballId, targetBallId);
       const ball = playerBalls.find(b => b.id === ballId);
       const targetBall = allBalls.find(b => b.id === targetBallId);
       console.log(`Removed deadness for ball ${ball?.colorName} for ${player.name} on ball ${targetBall?.colorName}`);
     }
-  };
+  }, [onRemoveBallDead, playerBalls, allBalls, player.name]);
 
   // Helper function to check if player is finished (all balls completed)
   const isPlayerFinished = playerBalls?.every(ball => ball.isFinished) ?? false;
@@ -272,3 +273,5 @@ export default function PlayerCard({
     </Card>
   );
 }
+
+export default memo(PlayerCard);
