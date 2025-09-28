@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus } from "lucide-react";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus, Crown } from "lucide-react";
 import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
@@ -301,6 +301,12 @@ export default function CroquetGame() {
         ...match.game,
         status: "setup",
         currentBallIndex: 0,
+        balls: match.game.balls?.map(ball => ({
+          ...ball,
+          wicket: 1,
+          isFinished: false,
+          deadOn: []
+        })) || [],
         players: match.game.players.map(p => ({
           ...p,
           wicket: 1,
@@ -311,62 +317,124 @@ export default function CroquetGame() {
     });
   };
 
-  const advanceWicket = (playerId: string) => {
-    updateCurrentMatch({
-      game: {
-        ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: p.wicket < 9 ? p.wicket + 1 : p.wicket,
-                isFinished: p.wicket === 9 ? true : p.isFinished
-              }
-            : p
-        )
+  // Check winning conditions for the current game mode
+  const checkWinningConditions = (updatedGame: typeof match.game) => {
+    if (updatedGame.mode === "singles") {
+      // In singles mode, a player wins when both their balls complete all wickets
+      for (const player of updatedGame.players) {
+        const playerBalls = updatedGame.balls?.filter(ball => player.ballIds.includes(ball.id)) || [];
+        const allBallsFinished = playerBalls.length === 2 && playerBalls.every(ball => ball.isFinished);
+        if (allBallsFinished) {
+          return { winnerId: player.id, winnerName: player.name, winnerType: 'player' as const };
+        }
       }
-    });
+    } else if (updatedGame.mode === "doubles") {
+      // In doubles mode, a team wins when both players on the team complete their wickets
+      if (updatedGame.teams) {
+        for (const team of updatedGame.teams) {
+          const teamPlayers = updatedGame.players.filter(player => player.teamId === team.id);
+          const allTeamPlayersFinished = teamPlayers.length === 2 && teamPlayers.every(player => {
+            const playerBalls = updatedGame.balls?.filter(ball => player.ballIds.includes(ball.id)) || [];
+            return playerBalls.length === 1 && playerBalls[0].isFinished;
+          });
+          if (allTeamPlayersFinished) {
+            return { winnerId: team.id, winnerName: team.name, winnerType: 'team' as const };
+          }
+        }
+      }
+    }
+    return null;
   };
 
-  const retreatWicket = (playerId: string) => {
-    updateCurrentMatch({
-      game: {
-        ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: p.wicket > 0 ? p.wicket - 1 : p.wicket,
-                isFinished: false // Player can't be finished if they retreat a wicket
-              }
-            : p
-        )
-      }
-    });
+  const advanceBallWicket = (ballId: string) => {
+    // Block actions if game is finished
+    if (match.game.status === "finished") return;
+    
+    const updatedGame = {
+      ...match.game,
+      balls: match.game.balls?.map(ball => 
+        ball.id === ballId 
+          ? { 
+              ...ball, 
+              wicket: ball.wicket < 9 ? ball.wicket + 1 : ball.wicket,
+              isFinished: ball.wicket >= 8 // Mark finished when advancing to wicket 9
+            }
+          : ball
+      ) || []
+    };
+    
+    // Check for winning conditions
+    const winner = checkWinningConditions(updatedGame);
+    if (winner) {
+      updatedGame.status = "finished";
+      updatedGame.winnerId = winner.winnerId;
+      updatedGame.winnerName = winner.winnerName;
+      updatedGame.winnerType = winner.winnerType;
+      updatedGame.finishedAt = new Date();
+    }
+    
+    updateCurrentMatch({ game: updatedGame });
+  };
+
+  const retreatBallWicket = (ballId: string) => {
+    // Block actions if game is finished
+    if (match.game.status === "finished") return;
+    
+    const updatedGame = {
+      ...match.game,
+      balls: match.game.balls?.map(ball => 
+        ball.id === ballId 
+          ? { 
+              ...ball, 
+              wicket: ball.wicket > 1 ? ball.wicket - 1 : ball.wicket,
+              isFinished: false // Ball can't be finished if it retreats a wicket
+            }
+          : ball
+      ) || [],
+      status: "playing" as const // Reset game status if ball retreats
+    };
+    
+    updateCurrentMatch({ game: updatedGame });
   };
 
   const selectPlayer = (playerId: string) => {
     setSelectedPlayerId(playerId);
   };
 
-  const setPlayerWicket = (playerId: string, wicketNumber: number) => {
-    updateCurrentMatch({
-      game: {
-        ...match.game,
-        players: match.game.players.map(p => 
-          p.id === playerId 
-            ? { 
-                ...p, 
-                wicket: wicketNumber,
-                isFinished: wicketNumber >= 9
-              }
-            : p
-        )
-      }
-    });
+  const setBallWicket = (ballId: string, wicketNumber: number) => {
+    // Block actions if game is finished
+    if (match.game.status === "finished") return;
+    
+    const updatedGame = {
+      ...match.game,
+      balls: match.game.balls?.map(ball => 
+        ball.id === ballId 
+          ? { 
+              ...ball, 
+              wicket: wicketNumber,
+              isFinished: wicketNumber >= 9
+            }
+          : ball
+      ) || []
+    };
+    
+    // Check for winning conditions
+    const winner = checkWinningConditions(updatedGame);
+    if (winner) {
+      updatedGame.status = "finished";
+      updatedGame.winnerId = winner.winnerId;
+      updatedGame.winnerName = winner.winnerName;
+      updatedGame.winnerType = winner.winnerType;
+      updatedGame.finishedAt = new Date();
+    }
+    
+    updateCurrentMatch({ game: updatedGame });
   };
 
   const nextBall = () => {
+    // Block turn advancement if game is finished
+    if (match.game.status === "finished") return;
+    
     updateCurrentMatch({
       game: {
         ...match.game,
@@ -375,28 +443,34 @@ export default function CroquetGame() {
     });
   };
 
-  const markDead = (playerId: string, targetId: string) => {
+  const markBallDead = (ballId: string, targetBallId: string) => {
+    // Block actions if game is finished
+    if (match.game.status === "finished") return;
+    
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p =>
-          p.id === playerId
-            ? { ...p, deadOn: [...p.deadOn, targetId] }
-            : p
-        )
+        balls: match.game.balls?.map(ball =>
+          ball.id === ballId
+            ? { ...ball, deadOn: [...ball.deadOn, targetBallId] }
+            : ball
+        ) || []
       }
     });
   };
 
-  const removeDead = (playerId: string, targetId: string) => {
+  const removeBallDead = (ballId: string, targetBallId: string) => {
+    // Block actions if game is finished
+    if (match.game.status === "finished") return;
+    
     updateCurrentMatch({
       game: {
         ...match.game,
-        players: match.game.players.map(p =>
-          p.id === playerId
-            ? { ...p, deadOn: p.deadOn.filter(id => id !== targetId) }
-            : p
-        )
+        balls: match.game.balls?.map(ball =>
+          ball.id === ballId
+            ? { ...ball, deadOn: ball.deadOn.filter(id => id !== targetBallId) }
+            : ball
+        ) || []
       }
     });
   };
@@ -620,6 +694,34 @@ export default function CroquetGame() {
           </TabsList>
 
           <TabsContent value="game" className="space-y-6">
+            {/* Winner Banner */}
+            {match.game.status === "finished" && match.game.winnerName && (
+              <Card className="border-croquet-completed bg-croquet-completed/10">
+                <CardContent className="py-6">
+                  <div className="text-center space-y-2">
+                    <div className="flex items-center justify-center gap-2">
+                      <Crown className="w-6 h-6 text-croquet-completed" />
+                      <h2 className="text-2xl font-bold text-croquet-completed">Game Complete!</h2>
+                      <Crown className="w-6 h-6 text-croquet-completed" />
+                    </div>
+                    <p className="text-lg">
+                      <span className="font-semibold">{match.game.winnerName}</span>
+                      {match.game.winnerType === 'team' ? ' team' : ''} wins!
+                    </p>
+                    {match.game.mode === "singles" && (
+                      <p className="text-sm text-muted-foreground">
+                        Both balls completed all 9 wickets
+                      </p>
+                    )}
+                    {match.game.mode === "doubles" && (
+                      <p className="text-sm text-muted-foreground">
+                        Both team members completed all 9 wickets
+                      </p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
                 {/* Players */}
@@ -628,15 +730,18 @@ export default function CroquetGame() {
                     <PlayerCard
                       key={player.id}
                       player={player}
+                      playerBalls={match.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || []}
+                      team={match.game.teams?.find(team => team.id === player.teamId)}
+                      gameMode={match.game.mode}
                       isCurrentTurn={currentBallPlayer?.id === player.id}
                       currentBallId={currentBallId}
                       isSelectedPlayer={selectedPlayerId === player.id}
-                      allPlayers={match.game.players}
-                      onAdvanceWicket={() => advanceWicket(player.id)}
-                      onRetreatWicket={() => retreatWicket(player.id)}
+                      allBalls={match.game.balls || []}
+                      onAdvanceBallWicket={advanceBallWicket}
+                      onRetreatBallWicket={retreatBallWicket}
                       onSelectPlayer={() => selectPlayer(player.id)}
-                      onMarkDead={(targetId) => markDead(player.id, targetId)}
-                      onRemoveDead={(targetId) => removeDead(player.id, targetId)}
+                      onMarkBallDead={markBallDead}
+                      onRemoveBallDead={removeBallDead}
                     />
                   ))}
                 </div>
@@ -667,11 +772,15 @@ export default function CroquetGame() {
               <CardContent>
                 <CroquetField
                   players={match.game.players}
+                  balls={match.game.balls || []}
+                  teams={match.game.teams}
+                  gameMode={match.game.mode}
+                  currentBallId={currentBallId}
                   wicketLayout={match.game.wicketLayout}
                   onWicketClick={(wicketNumber) => {
-                    if (selectedPlayer && match.game.status === "playing" && wicketNumber > selectedPlayer.wicket) {
-                      setPlayerWicket(selectedPlayer.id, wicketNumber);
-                      console.log(`Advanced ${selectedPlayer.name} to wicket ${wicketNumber}`);
+                    if (currentBall && match.game.status === "playing" && wicketNumber > currentBall.wicket) {
+                      setBallWicket(currentBall.id, wicketNumber);
+                      console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
                     }
                   }}
                   isInteractive={match.game.status === "playing"}
