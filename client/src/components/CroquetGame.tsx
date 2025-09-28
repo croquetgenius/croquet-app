@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,8 @@ import MatchShare from "./MatchShare";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function CroquetGame() {
+  // ALL HOOKS MUST BE DECLARED FIRST - NO EARLY RETURNS BEFORE HOOKS!
+  
   // Get user authentication info
   const { user } = useAuth();
   
@@ -52,34 +54,10 @@ export default function CroquetGame() {
     isDeleting
   } = useCroquetData();
 
-  // Function to handle logout
-  const handleLogout = () => {
-    window.location.href = "/api/logout";
-  };
-
   // Selected player for editing (independent of whose turn it is)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  // Temporary alias to restore type safety during refactoring
-  const matchContext = currentMatch;
-
-  // Memoized ball update helper to prevent callback recreation
-  const updateSingleBall = useCallback((ballId: string, updates: Partial<Ball>) => {
-    const existingBall = ballsById[ballId];
-    if (!existingBall) return matchContext.game.balls || [];
-    
-    return matchContext.game.balls?.map(ball => 
-      ball.id === ballId ? { ...ball, ...updates } : ball
-    ) || [];
-  }, [ballsById, matchContext.game.balls]);
-
-  // Auto-select first player if none selected and players exist
-  useEffect(() => {
-    if (!selectedPlayerId && currentMatch.game.players.length > 0) {
-      setSelectedPlayerId(currentMatch.game.players[0].id);
-    }
-  }, [selectedPlayerId, currentMatch]);
-
+  // New match dialog states
   const [newPlayerName, setNewPlayerName] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [newMatchDialogOpen, setNewMatchDialogOpen] = useState(false);
@@ -90,7 +68,29 @@ export default function CroquetGame() {
   const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
 
-  // Loading state
+  // Temporary alias to restore type safety during refactoring
+  const matchContext = currentMatch;
+
+  // Temporarily simplified - remove complex optimizations to fix hooks issue
+  const updateSingleBall = (ballId: string, updates: Partial<Ball>) => {
+    const existingBall = ballsById[ballId];
+    if (!existingBall) return matchContext.game.balls || [];
+    
+    return matchContext.game.balls?.map(ball => 
+      ball.id === ballId ? { ...ball, ...updates } : ball
+    ) || [];
+  };
+
+  // Auto-select first player if none selected and players exist
+  useEffect(() => {
+    if (!selectedPlayerId && currentMatch.game.players.length > 0) {
+      setSelectedPlayerId(currentMatch.game.players[0].id);
+    }
+  }, [selectedPlayerId, currentMatch]);
+
+  // NOW SAFE FOR EARLY RETURNS - ALL HOOKS DECLARED ABOVE
+  
+  // Loading state check
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -101,6 +101,11 @@ export default function CroquetGame() {
       </div>
     );
   }
+
+  // Function to handle logout
+  const handleLogout = () => {
+    window.location.href = "/api/logout";
+  };
 
   // Function to open new match dialog
   const openNewMatchDialog = () => {
@@ -311,7 +316,7 @@ export default function CroquetGame() {
     return null;
   };
 
-  const advanceBallWicket = useCallback((ballId: string) => {
+  const advanceBallWicket = (ballId: string) => {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -340,9 +345,9 @@ export default function CroquetGame() {
     }
     
     updateCurrentMatch({ game: updatedGame });
-  }, [matchContext.game, ballsById, updateSingleBall, updateCurrentMatch]);
+  };
 
-  const retreatBallWicket = useCallback((ballId: string) => {
+  const retreatBallWicket = (ballId: string) => {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -362,13 +367,13 @@ export default function CroquetGame() {
     };
     
     updateCurrentMatch({ game: updatedGame });
-  }, [matchContext.game, ballsById, updateSingleBall, updateCurrentMatch]);
+  };
 
-  const selectPlayer = useCallback((playerId: string) => {
+  const selectPlayer = (playerId: string) => {
     setSelectedPlayerId(playerId);
-  }, []);
+  };
 
-  const setBallWicket = useCallback((ballId: string, wicketNumber: number) => {
+  const setBallWicket = (ballId: string, wicketNumber: number) => {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -397,9 +402,9 @@ export default function CroquetGame() {
     }
     
     updateCurrentMatch({ game: updatedGame });
-  }, [matchContext.game, ballsById, updateSingleBall, updateCurrentMatch]);
+  };
 
-  const nextBall = useCallback(() => {
+  const nextBall = () => {
     // Block turn advancement if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -409,9 +414,9 @@ export default function CroquetGame() {
         currentBallIndex: (matchContext.game.currentBallIndex + 1) % matchContext.game.turnOrder.length
       }
     });
-  }, [matchContext.game, updateCurrentMatch]);
+  };
 
-  const markBallDead = useCallback((ballId: string, targetBallId: string) => {
+  const markBallDead = (ballId: string, targetBallId: string) => {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -429,9 +434,9 @@ export default function CroquetGame() {
         balls: updatedBalls
       }
     });
-  }, [matchContext.game, ballsById, updateSingleBall, updateCurrentMatch]);
+  };
 
-  const removeBallDead = useCallback((ballId: string, targetBallId: string) => {
+  const removeBallDead = (ballId: string, targetBallId: string) => {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
@@ -449,28 +454,36 @@ export default function CroquetGame() {
         balls: updatedBalls
       }
     });
-  }, [matchContext.game, ballsById, updateSingleBall, updateCurrentMatch]);
+  };
 
-  const enableSharing = useCallback(() => {
+  const enableSharing = () => {
     updateCurrentMatch({
       isShared: true,
       shareCode: Math.random().toString(36).substring(2, 8).toUpperCase()
     });
-  }, [updateCurrentMatch]);
+  };
 
-  const disableSharing = useCallback(() => {
+  const disableSharing = () => {
     updateCurrentMatch({
       isShared: false,
       shareCode: undefined,
       spectatorCount: 0
     });
-  }, [updateCurrentMatch]);
+  };
 
-  // Ball-based turn logic with optimized O(1) lookups
+  // Derived data for current state
   const currentBallId = matchContext?.game?.turnOrder?.[matchContext.game.currentBallIndex];
+  
   const currentBall = currentBallId ? ballsById[currentBallId] : undefined;
+  
   const currentBallPlayer = currentBall ? playerByBallId[currentBall.id] : undefined;
+  
   const selectedPlayer = selectedPlayerId ? playersById[selectedPlayerId] : null;
+
+  // Game arrays for props
+  const gamePlayersArray = matchContext.game.players || [];
+  
+  const gameBallsArray = matchContext.game.balls || [];
 
   // Safety check to prevent errors when match is deleted or invalid
   if (!matchContext || !matchContext.game) {
