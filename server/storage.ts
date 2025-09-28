@@ -34,6 +34,7 @@ export interface IStorage {
   getMatchByShareCode(shareCode: string): Promise<Match | undefined>;
   createMatch(match: InsertMatch): Promise<Match>;
   updateMatch(id: string, match: Partial<Match>): Promise<Match | undefined>;
+  deleteMatch(id: string): Promise<boolean>;
   getAllMatches(): Promise<Match[]>;
   
   // Game mode helpers
@@ -204,6 +205,22 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return updatedDbMatch ? this.dbMatchToMatch(updatedDbMatch) : undefined;
+  }
+
+  async deleteMatch(id: string): Promise<boolean> {
+    try {
+      // Delete related data first (foreign key constraints)
+      await db.delete(matchParticipants).where(eq(matchParticipants.matchId, id));
+      await db.delete(matchResults).where(eq(matchResults.matchId, id));
+      
+      // Delete the match itself
+      const result = await db.delete(matches).where(eq(matches.id, id));
+      
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Error deleting match:", error);
+      return false;
+    }
   }
 
   async getAllMatches(): Promise<Match[]> {

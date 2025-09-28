@@ -68,6 +68,17 @@ export default function CroquetGame() {
     },
   });
 
+  const deleteMatchMutation = useMutation({
+    mutationFn: async (matchId: string) => {
+      const response = await apiRequest('DELETE', `/api/matches/${matchId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+    },
+  });
+
   // Function to handle logout
   const handleLogout = () => {
     window.location.href = "/api/logout";
@@ -248,11 +259,20 @@ export default function CroquetGame() {
     }
   };
 
-  // Function to delete a match (temporarily disabled - would need DELETE API endpoint)
-  const deleteMatch = (matchId: string) => {
-    console.log('Delete match functionality would require DELETE API endpoint:', matchId);
-    // TODO: Implement DELETE /api/matches/:id endpoint and mutation
-    // For now, match deletion is disabled to maintain data integrity
+  // Function to delete a match
+  const deleteMatch = async (matchId: string) => {
+    try {
+      // Don't allow deleting the current match if it's the one being viewed
+      if (matchId === currentMatchId) {
+        // Switch to default match before deleting
+        setCurrentMatchId(defaultMatch.id);
+      }
+      
+      await deleteMatchMutation.mutateAsync(matchId);
+      console.log('Match deleted successfully:', matchId);
+    } catch (error) {
+      console.error('Failed to delete match:', error);
+    }
   };
 
   // Function to update the current match using API

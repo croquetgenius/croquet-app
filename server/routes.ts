@@ -176,6 +176,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/matches/:id", async (req: any, res) => {
+    try {
+      const matchId = req.params.id;
+      
+      // Check if match exists first
+      const match = await storage.getMatch(matchId);
+      if (!match) {
+        return res.status(404).json({ message: "Match not found" });
+      }
+      
+      const deleted = await storage.deleteMatch(matchId);
+      if (deleted) {
+        res.status(200).json({ message: "Match deleted successfully" });
+      } else {
+        res.status(500).json({ message: "Failed to delete match" });
+      }
+    } catch (error) {
+      console.error("Error deleting match:", error);
+      res.status(500).json({ message: "Failed to delete match" });
+    }
+  });
+
   app.put("/api/matches/:id", async (req: any, res) => {
     try {
       const matchId = req.params.id;
