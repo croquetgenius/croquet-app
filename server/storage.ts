@@ -83,7 +83,7 @@ export class DatabaseStorage implements IStorage {
       playerId: playerIds[Math.floor(index / 2)], // First 2 balls to player 0, next 2 to player 1
       color: ballSetup.color,
       colorName: ballSetup.colorName,
-      wicket: 1,
+      wicket: 0, // Start at the stake (position 0) with no points
       isFinished: false,
       deadOn: [],
     }));
@@ -137,7 +137,7 @@ export class DatabaseStorage implements IStorage {
       playerId: playerIds[index], // Each ball belongs to one player
       color: ballSetup.color,
       colorName: ballSetup.colorName,
-      wicket: 1,
+      wicket: 0, // Start at the stake (position 0) with no points
       isFinished: false,
       deadOn: [],
     }));
