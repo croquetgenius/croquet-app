@@ -159,8 +159,39 @@ export function useCroquetData(): NormalizedMatchData & CroquetMutations {
       const response = await apiRequest('PUT', `/api/matches/${id}`, updates);
       return response.json();
     },
-    onSuccess: () => {
-      // Scoped invalidation instead of blanket invalidation
+    onMutate: async ({ id, updates }) => {
+      // Cancel outgoing queries to prevent race conditions
+      await queryClient.cancelQueries({ queryKey: ['/api/matches'] });
+      await queryClient.cancelQueries({ queryKey: ['/api/matches', id] });
+      
+      // Get current data for rollback
+      const previousMatches = queryClient.getQueryData<Match[]>(['/api/matches']);
+      const previousCurrentMatch = queryClient.getQueryData<Match>(['/api/matches', id]);
+      
+      // Optimistically update matches list - instant UI response!
+      queryClient.setQueryData<Match[]>(['/api/matches'], (old) =>
+        old?.map((match) => (match.id === id ? { ...match, ...updates } : match)) || []
+      );
+      
+      // Optimistically update individual match
+      queryClient.setQueryData<Match>(['/api/matches', id], (old) =>
+        old ? { ...old, ...updates } : undefined
+      );
+      
+      return { previousMatches, previousCurrentMatch, id };
+    },
+    onError: (err, { id }, context) => {
+      // Rollback optimistic updates on error
+      if (context?.previousMatches) {
+        queryClient.setQueryData(['/api/matches'], context.previousMatches);
+      }
+      if (context?.previousCurrentMatch) {
+        queryClient.setQueryData(['/api/matches', id], context.previousCurrentMatch);
+      }
+      console.error('Match update failed, rolled back:', err);
+    },
+    onSettled: (data, error, { id }) => {
+      // Always refetch to ensure consistency after mutation completes
       queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
       if (user) {
         queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
