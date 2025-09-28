@@ -130,12 +130,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create participant records for all players in the match
       if (match.game.players && match.game.players.length > 0) {
-        const participants = match.game.players.map(player => ({
-          matchId: match.id,
-          userId: null, // For now, treating all players as guests - could be enhanced later
-          playerName: player.name,
-          playerColor: player.color,
-        }));
+        const participants = match.game.players.map(player => {
+          // In the new schema, players don't have colors - balls do
+          // Use the first ball's color as the player's display color
+          const playerBall = match.game.balls.find(ball => ball.playerId === player.id);
+          const playerColor = playerBall ? playerBall.color : "#3b82f6"; // Default blue
+          
+          return {
+            matchId: match.id,
+            userId: null, // For now, treating all players as guests - could be enhanced later
+            playerName: player.name,
+            playerColor: playerColor,
+          };
+        });
         
         await storage.createMatchParticipants(match.id, participants);
       }

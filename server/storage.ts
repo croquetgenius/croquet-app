@@ -1,6 +1,10 @@
 import { 
   type Match, 
   type Game, 
+  type Ball,
+  type Team,
+  type Player,
+  type GameMode,
   type InsertMatch, 
   type InsertGame,
   type User,
@@ -11,6 +15,8 @@ import {
   type MatchParticipantInsert,
   type MatchResult,
   type MatchResultInsert,
+  SINGLES_BALL_SETUP,
+  DOUBLES_BALL_SETUP,
   users,
   matches,
   matchParticipants,
@@ -28,6 +34,10 @@ export interface IStorage {
   createMatch(match: InsertMatch): Promise<Match>;
   updateMatch(id: string, match: Partial<Match>): Promise<Match | undefined>;
   getAllMatches(): Promise<Match[]>;
+  
+  // Game mode helpers
+  createSinglesGame(playerNames: [string, string]): Game;
+  createDoublesGame(playerNames: [string, string, string, string], teamNames?: [string, string]): Game;
   
   // Match history operations
   getUserMatches(userId: string): Promise<DbMatch[]>;
@@ -50,6 +60,99 @@ export class DatabaseStorage implements IStorage {
       isShared: dbMatch.isShared || false,
       shareCode: dbMatch.shareCode || undefined,
       spectatorCount: dbMatch.spectatorCount || 0,
+    };
+  }
+
+  // Create a Singles game (2 players, 2 balls each)
+  createSinglesGame(playerNames: [string, string]): Game {
+    const gameId = randomUUID();
+    const playerIds = [randomUUID(), randomUUID()];
+    const ballIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    
+    // Create players
+    const players: Player[] = playerNames.map((name, index) => ({
+      id: playerIds[index],
+      name,
+      ballIds: [ballIds[index * 2], ballIds[index * 2 + 1]], // Each player gets 2 balls
+    }));
+    
+    // Create balls using traditional croquet colors
+    const balls: Ball[] = SINGLES_BALL_SETUP.map((ballSetup, index) => ({
+      id: ballIds[index],
+      playerId: playerIds[Math.floor(index / 2)], // First 2 balls to player 0, next 2 to player 1
+      color: ballSetup.color,
+      colorName: ballSetup.colorName,
+      wicket: 1,
+      isFinished: false,
+      deadOn: [],
+    }));
+    
+    // Turn order: alternate between players' balls (Blue, Red, Black, Yellow)
+    const turnOrder = [ballIds[0], ballIds[2], ballIds[1], ballIds[3]];
+    
+    return {
+      id: gameId,
+      mode: "singles" as GameMode,
+      players,
+      balls,
+      teams: undefined, // No teams in singles
+      currentBallIndex: 0,
+      turnOrder,
+      status: "setup",
+      createdAt: new Date(),
+      wicketLayout: [], // Will use default from schema
+    };
+  }
+
+  // Create a Doubles game (4 players, 1 ball each, 2 teams)
+  createDoublesGame(playerNames: [string, string, string, string], teamNames: [string, string] = ["Team A", "Team B"]): Game {
+    const gameId = randomUUID();
+    const playerIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const ballIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const teamIds = [randomUUID(), randomUUID()];
+    
+    // Create teams
+    const teams: Team[] = teamNames.map((name, index) => ({
+      id: teamIds[index],
+      name,
+      playerIds: [playerIds[index * 2], playerIds[index * 2 + 1]], // 2 players per team
+      ballIds: [ballIds[index * 2], ballIds[index * 2 + 1]], // 2 balls per team
+      isFinished: false,
+    }));
+    
+    // Create players with team assignments
+    const players: Player[] = playerNames.map((name, index) => ({
+      id: playerIds[index],
+      name,
+      teamId: teamIds[Math.floor(index / 2)], // First 2 players on team 0, next 2 on team 1
+      ballIds: [ballIds[index]], // Each player gets 1 ball
+    }));
+    
+    // Create balls using traditional croquet colors
+    const balls: Ball[] = DOUBLES_BALL_SETUP.map((ballSetup, index) => ({
+      id: ballIds[index],
+      playerId: playerIds[index], // Each ball belongs to one player
+      color: ballSetup.color,
+      colorName: ballSetup.colorName,
+      wicket: 1,
+      isFinished: false,
+      deadOn: [],
+    }));
+    
+    // Turn order: Blue, Red, Black, Yellow (traditional croquet order)
+    const turnOrder = ballIds.slice(); // Copy the ballIds in order
+    
+    return {
+      id: gameId,
+      mode: "doubles" as GameMode,
+      players,
+      balls,
+      teams,
+      currentBallIndex: 0,
+      turnOrder,
+      status: "setup",
+      createdAt: new Date(),
+      wicketLayout: [], // Will use default from schema
     };
   }
 
