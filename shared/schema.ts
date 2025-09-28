@@ -524,6 +524,7 @@ export const matchSchema = z.object({
   isShared: z.boolean().default(false),
   shareCode: z.string().optional(),
   spectatorCount: z.number().default(0),
+  ownerId: z.string().nullable().optional(),
 });
 
 // Insert schemas

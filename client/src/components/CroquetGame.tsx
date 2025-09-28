@@ -227,6 +227,7 @@ export default function CroquetGame() {
       return;
     }
 
+    console.log('Updating match:', currentMatchId, 'with updates:', updates);
     try {
       await updateMatch(currentMatchId, updates);
       console.log('Match updated successfully:', currentMatchId);
@@ -330,9 +331,10 @@ export default function CroquetGame() {
     const currentBall = ballsById[ballId];
     if (!currentBall) return;
     
+    const newWicket = currentBall.wicket < 9 ? currentBall.wicket + 1 : currentBall.wicket;
     const updatedBalls = updateSingleBall(ballId, {
-      wicket: currentBall.wicket < 9 ? currentBall.wicket + 1 : currentBall.wicket,
-      isFinished: currentBall.wicket >= 8
+      wicket: newWicket,
+      isFinished: newWicket >= 9 // isFinished when reaching wicket 9
     });
     
     const updatedGame = {
@@ -973,6 +975,9 @@ export default function CroquetGame() {
                       {userMatches.map((match: Match) => {
                         // Defensive checks for match structure
                         const gameState = match.game || {};
+                        
+                        // Debug the data structure
+                        console.log('History match:', match.id, 'gameState:', gameState, 'players count:', gameState.players?.length);
                         const players = gameState.players || [];
                         const balls = gameState.balls || [];
                         
@@ -997,7 +1002,9 @@ export default function CroquetGame() {
                                 <div className="flex items-center gap-2 mb-2">
                                   <Calendar className="w-4 h-4 text-muted-foreground" />
                                   <span className="text-sm text-muted-foreground">
-                                    {gameState.createdAt ? new Date(gameState.createdAt).toLocaleDateString() : 'Unknown date'} at {gameState.createdAt ? new Date(gameState.createdAt).toLocaleTimeString() : 'Unknown time'}
+                                    {gameState.finishedAt || gameState.createdAt ? 
+                                      new Date(gameState.finishedAt || gameState.createdAt).toLocaleDateString() : 'Unknown date'} at {gameState.finishedAt || gameState.createdAt ? 
+                                      new Date(gameState.finishedAt || gameState.createdAt).toLocaleTimeString() : 'Unknown time'}
                                   </span>
                                   <span className={`text-xs font-medium capitalize ${statusColor}`}>
                                     {gameState.status}

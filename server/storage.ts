@@ -62,6 +62,7 @@ export class DatabaseStorage implements IStorage {
       isShared: dbMatch.isShared || false,
       shareCode: dbMatch.shareCode || undefined,
       spectatorCount: dbMatch.spectatorCount || 0,
+      ownerId: dbMatch.ownerId || undefined,
     };
   }
 
@@ -173,7 +174,6 @@ export class DatabaseStorage implements IStorage {
   async createMatch(insertMatch: InsertMatch & { ownerId?: string | null }): Promise<Match> {
     const shareCode = Math.random().toString(36).substring(2, 8).toUpperCase();
     
-    
     const [dbMatch] = await db.insert(matches).values({
       ownerId: insertMatch.ownerId || null,
       gameState: insertMatch.game as any, // Store game state as JSONB
@@ -191,7 +191,11 @@ export class DatabaseStorage implements IStorage {
     if (!existingMatch) return undefined;
     
     const dbUpdates: Partial<DbMatchInsert> = {};
-    if (updates.game) dbUpdates.gameState = updates.game as any;
+    if (updates.game) {
+      dbUpdates.gameState = updates.game as any;
+      // Update match status based on game status
+      dbUpdates.status = updates.game.status || 'setup';
+    }
     if (updates.isShared !== undefined) dbUpdates.isShared = updates.isShared;
     if (updates.shareCode !== undefined) dbUpdates.shareCode = updates.shareCode;
     if (updates.spectatorCount !== undefined) dbUpdates.spectatorCount = updates.spectatorCount;
