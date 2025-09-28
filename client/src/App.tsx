@@ -66,10 +66,17 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
 }
 
 function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+
   return (
     <Switch>
-      {/* Main croquet game - accessible to everyone */}
-      <Route path="/" component={CroquetGame} />
+      {isLoading || !isAuthenticated ? (
+        <Route path="/" component={Landing} />
+      ) : (
+        <>
+          <Route path="/" component={CroquetGame} />
+        </>
+      )}
       
       {/* Spectator view for shared matches - accessible to all */}
       <Route path="/spectate/:shareCode" component={SpectatorViewWrapper} />

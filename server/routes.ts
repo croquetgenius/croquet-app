@@ -117,9 +117,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/matches", async (req: any, res) => {
+  app.post("/api/matches", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub; // Optional - can be null for anonymous users
+      const userId = req.user?.claims?.sub; // Now guaranteed to exist due to isAuthenticated middleware
       const { mode, playerNames, teamNames, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
@@ -148,11 +148,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         game,
         isShared,
         spectatorCount,
+        ownerId: userId, // Associate match with authenticated user
       });
 
       // Create participant records for all players in the match
       if (match.game.players && match.game.players.length > 0) {
-        const participants = match.game.players.map(player => {
+        const participants = match.game.players.map((player, index) => {
           // In the new schema, players don't have colors - balls do
           // Use the first ball's color as the player's display color
           const playerBall = match.game.balls.find(ball => ball.playerId === player.id);
@@ -160,7 +161,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           return {
             matchId: match.id,
-            userId: null, // For now, treating all players as guests - could be enhanced later
+            // Associate authenticated user with their first player entry
+            userId: userId && index === 0 ? userId : null, 
             playerName: player.name,
             playerColor: playerColor,
           };
