@@ -42,7 +42,7 @@ export interface IStorage {
   createDoublesGame(playerNames: [string, string, string, string], teamNames?: [string, string]): Game;
   
   // Match history operations
-  getUserMatches(userId: string): Promise<DbMatch[]>;
+  getUserMatches(userId: string): Promise<Match[]>;
   createMatchParticipants(matchId: string, participants: MatchParticipantInsert[]): Promise<MatchParticipant[]>;
   recordMatchResult(matchId: string, result: MatchResultInsert): Promise<MatchResult>;
   getMatchResult(matchId: string): Promise<MatchResult | undefined>;
@@ -213,14 +213,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteMatch(id: string): Promise<boolean> {
     try {
-      // Delete related data first (foreign key constraints)
-      await db.delete(matchParticipants).where(eq(matchParticipants.matchId, id));
-      await db.delete(matchResults).where(eq(matchResults.matchId, id));
+      // Get the match to check if it's finished
+      const [match] = await db.select().from(matches).where(eq(matches.id, id));
       
-      // Delete the match itself
-      const result = await db.delete(matches).where(eq(matches.id, id));
+      if (!match) {
+        return false; // Match doesn't exist
+      }
       
-      return (result.rowCount ?? 0) > 0;
+      if (match.status === 'finished') {
+        // Soft delete for finished matches to preserve history
+        const result = await db
+          .update(matches)
+          .set({ isDeleted: true, updatedAt: new Date() })
+          .where(eq(matches.id, id));
+        
+        return (result.rowCount ?? 0) > 0;
+      } else {
+        // Hard delete for unfinished matches (setup/playing)
+        await db.delete(matchParticipants).where(eq(matchParticipants.matchId, id));
+        await db.delete(matchResults).where(eq(matchResults.matchId, id));
+        
+        const result = await db.delete(matches).where(eq(matches.id, id));
+        
+        return (result.rowCount ?? 0) > 0;
+      }
     } catch (error) {
       console.error("Error deleting match:", error);
       return false;
@@ -228,19 +244,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllMatches(): Promise<Match[]> {
-    const dbMatches = await db.select().from(matches).orderBy(desc(matches.createdAt));
+    // Only return non-deleted matches for ongoing games
+    const dbMatches = await db
+      .select()
+      .from(matches)
+      .where(eq(matches.isDeleted, false))
+      .orderBy(desc(matches.createdAt));
     return dbMatches.map(this.dbMatchToMatch);
   }
 
-  // Match history operations - returns only completed games
+  // Match history operations - returns only completed games (including soft-deleted ones)
   async getUserMatches(userId: string): Promise<Match[]> {
-    // Get completed matches where user is owner or participant
+    // Get completed matches where user is owner or participant (include soft-deleted for history)
     const ownedMatches = await db
       .select()
       .from(matches)
       .where(and(
         eq(matches.ownerId, userId),
         eq(matches.status, "finished")
+        // Note: Don't filter by isDeleted - we want history to include deleted matches
       ))
       .orderBy(desc(matches.createdAt));
 
@@ -251,6 +273,7 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(matchParticipants.userId, userId),
         eq(matches.status, "finished")
+        // Note: Don't filter by isDeleted - we want history to include deleted matches
       ))
       .orderBy(desc(matches.createdAt));
 

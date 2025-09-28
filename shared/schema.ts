@@ -52,6 +52,7 @@ export const matches = pgTable("matches", {
   isShared: boolean("is_shared").default(false),
   shareCode: varchar("share_code").unique(),
   spectatorCount: integer("spectator_count").default(0),
+  isDeleted: boolean("is_deleted").default(false), // Soft delete for persistent history
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

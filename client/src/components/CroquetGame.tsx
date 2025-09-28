@@ -205,11 +205,16 @@ export default function CroquetGame() {
   // Function to delete a match
   const handleDeleteMatch = async (matchId: string) => {
     try {
-      // Don't allow deleting the current match if it's the one being viewed
+      // If deleting the current match, switch to another one first
       if (matchId === currentMatchId) {
-        // Switch to first available match or default
         const remainingMatches = matches.filter(m => m.id !== matchId);
-        setCurrentMatchId(remainingMatches.length > 0 ? remainingMatches[0].id : currentMatch.id);
+        if (remainingMatches.length > 0) {
+          // Switch to the first remaining match
+          setCurrentMatchId(remainingMatches[0].id);
+        } else {
+          // No other matches available - will trigger creation of new match after deletion
+          // The match list will handle showing "no matches" state and prompting to create new one
+        }
       }
       
       await deleteMatch(matchId);
@@ -655,20 +660,18 @@ export default function CroquetGame() {
                       ({m.game?.players?.length || 0} players)
                     </span>
                   </div>
-                  {matches.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteMatch(m.id);
-                      }}
-                      className="h-6 w-6 p-0"
-                      data-testid={`button-delete-${m.id}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteMatch(m.id);
+                    }}
+                    className="h-6 w-6 p-0"
+                    data-testid={`button-delete-${m.id}`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
                 </div>
               ))}
             </div>
