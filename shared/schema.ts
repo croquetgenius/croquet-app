@@ -544,12 +544,28 @@ export const CROQUET_BALL_COLORS = {
   Yellow: "#eab308"
 } as const;
 
+// Team color preference options for 2-player games
+export const TEAM_COLOR_PREFERENCES = {
+  STANDARD: "standard", // Player 1: Blue/Black, Player 2: Red/Yellow
+  ALTERNATE: "alternate" // Player 1: Red/Yellow, Player 2: Blue/Black
+} as const;
+
+export type TeamColorPreference = typeof TEAM_COLOR_PREFERENCES[keyof typeof TEAM_COLOR_PREFERENCES];
+
 // Standard croquet ball configurations
 export const SINGLES_BALL_SETUP = [
   { colorName: "Blue", color: CROQUET_BALL_COLORS.Blue },
   { colorName: "Black", color: CROQUET_BALL_COLORS.Black },
   { colorName: "Red", color: CROQUET_BALL_COLORS.Red },
   { colorName: "Yellow", color: CROQUET_BALL_COLORS.Yellow }
+] as const;
+
+// Alternate ball setup for team color preference
+export const SINGLES_BALL_SETUP_ALTERNATE = [
+  { colorName: "Red", color: CROQUET_BALL_COLORS.Red },
+  { colorName: "Yellow", color: CROQUET_BALL_COLORS.Yellow },
+  { colorName: "Blue", color: CROQUET_BALL_COLORS.Blue },
+  { colorName: "Black", color: CROQUET_BALL_COLORS.Black }
 ] as const;
 
 export const DOUBLES_BALL_SETUP = [
@@ -586,6 +602,13 @@ export const getAvailablePlayerColors = (existingPlayers: Player[]): string[] =>
 export const getAvailableBallColors = (existingBalls: Ball[]): typeof SINGLES_BALL_SETUP[number][] => {
   const usedColors = new Set(existingBalls.map(b => b.color));
   return SINGLES_BALL_SETUP.filter(ballColor => !usedColors.has(ballColor.color));
+};
+
+// Utility function to get ball setup based on team color preference
+export const getBallSetupForPreference = (preference: TeamColorPreference) => {
+  return preference === TEAM_COLOR_PREFERENCES.ALTERNATE 
+    ? SINGLES_BALL_SETUP_ALTERNATE 
+    : SINGLES_BALL_SETUP;
 };
 
 // Types

@@ -15,9 +15,12 @@ import {
   type MatchParticipantInsert,
   type MatchResult,
   type MatchResultInsert,
+  type TeamColorPreference,
   SINGLES_BALL_SETUP,
   DOUBLES_BALL_SETUP,
   STANDARD_9_WICKET_LAYOUT,
+  TEAM_COLOR_PREFERENCES,
+  getBallSetupForPreference,
   users,
   matches,
   matchParticipants,
@@ -38,7 +41,7 @@ export interface IStorage {
   getAllMatches(): Promise<Match[]>;
   
   // Game mode helpers
-  createSinglesGame(playerNames: [string, string]): Game;
+  createSinglesGame(playerNames: [string, string], teamColorPreference?: TeamColorPreference): Game;
   createDoublesGame(playerNames: [string, string, string, string], teamNames?: [string, string]): Game;
   
   // Match history operations
@@ -67,7 +70,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Create a Singles game (2 players, 2 balls each)
-  createSinglesGame(playerNames: [string, string]): Game {
+  createSinglesGame(playerNames: [string, string], teamColorPreference: TeamColorPreference = TEAM_COLOR_PREFERENCES.STANDARD): Game {
     const gameId = randomUUID();
     const playerIds = [randomUUID(), randomUUID()];
     const ballIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -79,19 +82,28 @@ export class DatabaseStorage implements IStorage {
       ballIds: [ballIds[index * 2], ballIds[index * 2 + 1]], // Each player gets 2 balls
     }));
     
-    // Create balls using traditional croquet colors
-    const balls: Ball[] = SINGLES_BALL_SETUP.map((ballSetup, index) => ({
+    // Get ball setup based on team color preference
+    const ballSetup = getBallSetupForPreference(teamColorPreference);
+    
+    // Create balls using selected color configuration
+    const balls: Ball[] = ballSetup.map((ballConfig, index) => ({
       id: ballIds[index],
       playerId: playerIds[Math.floor(index / 2)], // First 2 balls to player 0, next 2 to player 1
-      color: ballSetup.color,
-      colorName: ballSetup.colorName,
+      color: ballConfig.color,
+      colorName: ballConfig.colorName,
       wicket: 0, // Start at the stake (position 0) with no points
       isFinished: false,
       deadOn: [],
     }));
     
-    // Turn order: alternate between players' balls (Blue, Red, Black, Yellow)
-    const turnOrder = [ballIds[0], ballIds[2], ballIds[1], ballIds[3]];
+    // Turn order: Blue, Red, Black, Yellow (official croquet order)
+    // Find balls by color name to ensure correct sequence regardless of color preference
+    const blueBall = balls.find(b => b.colorName === "Blue");
+    const redBall = balls.find(b => b.colorName === "Red");
+    const blackBall = balls.find(b => b.colorName === "Black");
+    const yellowBall = balls.find(b => b.colorName === "Yellow");
+    
+    const turnOrder = [blueBall!.id, redBall!.id, blackBall!.id, yellowBall!.id];
     
     const game = {
       id: gameId,

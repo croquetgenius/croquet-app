@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus, Crown } from "lucide-react";
-import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch } from "@shared/schema";
+import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch, TEAM_COLOR_PREFERENCES, type TeamColorPreference } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -16,6 +16,7 @@ interface CreateMatchRequest {
   mode: GameMode;
   playerNames: string[];
   teamNames?: string[];
+  teamColorPreference?: TeamColorPreference;
   isShared?: boolean;
   spectatorCount?: number;
 }
@@ -67,6 +68,7 @@ export default function CroquetGame() {
   const [singlesPlayers, setSinglesPlayers] = useState<[string, string]>(["", ""]);
   const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
+  const [teamColorPreference, setTeamColorPreference] = useState<TeamColorPreference>(TEAM_COLOR_PREFERENCES.STANDARD);
 
   // Temporary alias to restore type safety during refactoring
   const matchContext = currentMatch;
@@ -114,6 +116,7 @@ export default function CroquetGame() {
     setSinglesPlayers(["", ""]);
     setDoublesPlayers(["", "", "", ""]);
     setTeamNames(["Team A", "Team B"]);
+    setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD);
     setNewPlayerName("");
     setNewMatchDialogOpen(true);
   };
@@ -151,6 +154,7 @@ export default function CroquetGame() {
     setSinglesPlayers(["", ""]);
     setDoublesPlayers(["", "", "", ""]);
     setTeamNames(["Team A", "Team B"]);
+    setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD);
     setNewPlayerName("");
     setNewMatchDialogOpen(false);
   };
@@ -170,7 +174,8 @@ export default function CroquetGame() {
           isShared: false,
           spectatorCount: 0,
           mode: gameMode,
-          playerNames: [player1.trim(), player2.trim()]
+          playerNames: [player1.trim(), player2.trim()],
+          teamColorPreference
         };
         
         const createdMatch = await createMatch(newMatchData);
@@ -1130,8 +1135,26 @@ export default function CroquetGame() {
                       data-testid="input-singles-player-2"
                     />
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    Each player will control Blue/Red and Black/Yellow balls respectively
+                  
+                  {/* Team Color Selection */}
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium">Team Colors</div>
+                    <Select value={teamColorPreference} onValueChange={(value: TeamColorPreference) => setTeamColorPreference(value)} data-testid="select-team-colors">
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose team colors" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={TEAM_COLOR_PREFERENCES.STANDARD} data-testid="team-color-standard">
+                          {singlesPlayers[0] || "Player 1"}: Blue & Black, {singlesPlayers[1] || "Player 2"}: Red & Yellow
+                        </SelectItem>
+                        <SelectItem value={TEAM_COLOR_PREFERENCES.ALTERNATE} data-testid="team-color-alternate">
+                          {singlesPlayers[0] || "Player 1"}: Red & Yellow, {singlesPlayers[1] || "Player 2"}: Blue & Black
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="text-xs text-muted-foreground">
+                      Choose which team gets which croquet ball colors
+                    </div>
                   </div>
                 </div>
               )}

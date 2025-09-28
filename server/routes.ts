@@ -2,8 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertDbMatchResultSchema } from "@shared/schema";
+import { insertDbMatchResultSchema, TEAM_COLOR_PREFERENCES } from "@shared/schema";
 import { ZodError } from "zod";
+import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware - From Replit Auth integration blueprint
@@ -120,11 +121,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/matches", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub; // Now guaranteed to exist due to isAuthenticated middleware
-      const { mode, playerNames, teamNames, isShared = false, spectatorCount = 0 } = req.body;
+      const { mode, playerNames, teamNames, teamColorPreference, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
       if (!mode || !Array.isArray(playerNames)) {
         return res.status(400).json({ message: "mode and playerNames are required" });
+      }
+      
+      // Validate team color preference if provided
+      if (teamColorPreference && !Object.values(TEAM_COLOR_PREFERENCES).includes(teamColorPreference)) {
+        return res.status(400).json({ 
+          message: `Invalid teamColorPreference. Must be one of: ${Object.values(TEAM_COLOR_PREFERENCES).join(", ")}` 
+        });
       }
       
       let game;
@@ -132,7 +140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (playerNames.length !== 2) {
           return res.status(400).json({ message: "Singles mode requires exactly 2 player names" });
         }
-        game = storage.createSinglesGame([playerNames[0], playerNames[1]]);
+        game = storage.createSinglesGame([playerNames[0], playerNames[1]], teamColorPreference);
       } else if (mode === "doubles") {
         if (playerNames.length !== 4) {
           return res.status(400).json({ message: "Doubles mode requires exactly 4 player names" });
