@@ -81,7 +81,9 @@ export default function CroquetField({
               <div
                 className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
                 title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-                data-testid={`stake-${item.wicket}`}
+                data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
+                role="img"
+                aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
               />
             )}
             

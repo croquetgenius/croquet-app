@@ -91,7 +91,7 @@ export class DatabaseStorage implements IStorage {
     // Turn order: alternate between players' balls (Blue, Red, Black, Yellow)
     const turnOrder = [ballIds[0], ballIds[2], ballIds[1], ballIds[3]];
     
-    return {
+    const game = {
       id: gameId,
       mode: "singles" as GameMode,
       players,
@@ -99,10 +99,12 @@ export class DatabaseStorage implements IStorage {
       teams: undefined, // No teams in singles
       currentBallIndex: 0,
       turnOrder,
-      status: "setup",
+      status: "setup" as const,
       createdAt: new Date(),
       wicketLayout: STANDARD_9_WICKET_LAYOUT
     };
+    
+    return game;
   }
 
   // Create a Doubles game (4 players, 1 ball each, 2 teams)
@@ -151,7 +153,7 @@ export class DatabaseStorage implements IStorage {
       teams,
       currentBallIndex: 0,
       turnOrder,
-      status: "setup",
+      status: "setup" as const,
       createdAt: new Date(),
       wicketLayout: STANDARD_9_WICKET_LAYOUT
     };
@@ -169,6 +171,7 @@ export class DatabaseStorage implements IStorage {
 
   async createMatch(insertMatch: InsertMatch & { ownerId?: string | null }): Promise<Match> {
     const shareCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+    
     
     const [dbMatch] = await db.insert(matches).values({
       ownerId: insertMatch.ownerId || null,
