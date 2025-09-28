@@ -526,7 +526,7 @@ export default function CroquetGame() {
   const selectedPlayer = selectedPlayerId && match.game.players ? match.game.players.find(p => p.id === selectedPlayerId) : null;
 
   // Safety check to prevent errors when match is deleted or invalid
-  if (!match || !match.game || !match.game.players || !match.game.balls || !match.game.turnOrder) {
+  if (!match || !match.game) {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto p-4 max-w-6xl">
