@@ -228,20 +228,26 @@ export class DatabaseStorage implements IStorage {
     return dbMatches.map(this.dbMatchToMatch);
   }
 
-  // Match history operations
+  // Match history operations - returns only completed games
   async getUserMatches(userId: string): Promise<DbMatch[]> {
-    // Get matches where user is owner or participant
+    // Get completed matches where user is owner or participant
     const ownedMatches = await db
       .select()
       .from(matches)
-      .where(eq(matches.ownerId, userId))
+      .where(and(
+        eq(matches.ownerId, userId),
+        eq(matches.status, "finished")
+      ))
       .orderBy(desc(matches.createdAt));
 
     const participatedMatches = await db
       .select()
       .from(matches)
       .innerJoin(matchParticipants, eq(matchParticipants.matchId, matches.id))
-      .where(eq(matchParticipants.userId, userId))
+      .where(and(
+        eq(matchParticipants.userId, userId),
+        eq(matches.status, "finished")
+      ))
       .orderBy(desc(matches.createdAt));
 
     // Combine and deduplicate by match ID

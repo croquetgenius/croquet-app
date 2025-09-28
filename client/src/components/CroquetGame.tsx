@@ -238,6 +238,11 @@ export default function CroquetGame() {
 
   // Function to generate display name for a match
   const getMatchDisplayName = (match: Match) => {
+    // Defensive checks for match structure
+    if (!match?.game?.createdAt) {
+      return 'Unknown Match';
+    }
+
     const createdDate = new Date(match.game.createdAt);
     const dateStr = createdDate.toLocaleDateString(navigator.language, { 
       month: 'short', 
@@ -245,7 +250,8 @@ export default function CroquetGame() {
       year: 'numeric' 
     });
     
-    if (match.game.players.length === 0) {
+    // Check if players array exists and is valid
+    if (!match.game.players || !Array.isArray(match.game.players) || match.game.players.length === 0) {
       return `New Match - ${dateStr}`;
     }
     
@@ -636,15 +642,15 @@ export default function CroquetGame() {
                   <div className="flex items-center gap-2 flex-1">
                     <div 
                       className={`w-2 h-2 rounded-full ${
-                        m.game.status === 'playing' ? 'bg-green-500' : 
-                        m.game.status === 'setup' ? 'bg-yellow-500' : 'bg-gray-500'
+                        m.game?.status === 'playing' ? 'bg-green-500' : 
+                        m.game?.status === 'setup' ? 'bg-yellow-500' : 'bg-gray-500'
                       }`}
                     />
                     <span className="text-sm font-medium">
                       {getMatchDisplayName(m)}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      ({m.game.players.length} players)
+                      ({m.game?.players?.length || 0} players)
                     </span>
                   </div>
                   {matches.length > 1 && (
@@ -965,13 +971,14 @@ export default function CroquetGame() {
                   ) : Array.isArray(userMatches) && userMatches.length > 0 ? (
                     <div className="space-y-3">
                       {userMatches.map((match: Match) => {
-                        const gameState = matchContext.game;
-                        const players = gameState.players;
+                        // Defensive checks for match structure
+                        const gameState = match.game || {};
+                        const players = gameState.players || [];
                         const balls = gameState.balls || [];
                         
                         // Find winner by checking if any player has all their balls finished
                         const winner = players.find(player => {
-                          const playerBalls = balls.filter(ball => player.ballIds.includes(ball.id));
+                          const playerBalls = balls.filter(ball => player.ballIds?.includes(ball.id));
                           return playerBalls.length > 0 && playerBalls.every(ball => ball.isFinished);
                         });
                         
@@ -980,10 +987,10 @@ export default function CroquetGame() {
 
                         return (
                           <div 
-                            key={matchContext.id} 
+                            key={match.id} 
                             className="p-4 border rounded-lg hover-elevate cursor-pointer"
-                            onClick={() => setCurrentMatchId(matchContext.id)}
-                            data-testid={`history-match-${matchContext.id}`}
+                            onClick={() => setCurrentMatchId(match.id)}
+                            data-testid={`history-match-${match.id}`}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex-1">
