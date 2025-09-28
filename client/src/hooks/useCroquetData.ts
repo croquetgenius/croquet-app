@@ -1,0 +1,196 @@
+import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { Match, GameMode, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
+import { useAuth } from './useAuth';
+
+// API request types
+interface CreateMatchRequest {
+  mode: GameMode;
+  playerNames: string[];
+  teamNames?: string[];
+  isShared?: boolean;
+  spectatorCount?: number;
+}
+
+// Import proper types
+import { Player, Ball } from '@shared/schema';
+
+// Normalized data structures for efficient lookups
+export interface NormalizedMatchData {
+  matches: Match[];
+  userMatches: Match[] | undefined;
+  defaultMatch: Match;
+  currentMatchId: string;
+  setCurrentMatchId: (id: string) => void;
+  isLoading: boolean;
+  // Memoized lookup maps for performance
+  matchesById: Record<string, Match>;
+  playersById: Record<string, Player>;
+  ballsById: Record<string, Ball>;
+  currentMatch: Match;
+}
+
+export interface CroquetMutations {
+  createMatch: (data: CreateMatchRequest) => Promise<any>;
+  updateMatch: (id: string, updates: Partial<Match>) => Promise<any>;
+  deleteMatch: (id: string) => Promise<any>;
+  isCreating: boolean;
+  isUpdating: boolean;
+  isDeleting: boolean;
+}
+
+export function useCroquetData(): NormalizedMatchData & CroquetMutations {
+  const { user } = useAuth();
+
+  // Default match for when no matches exist
+  const defaultMatch: Match = useMemo(() => ({
+    id: "default-match",
+    isShared: false,
+    spectatorCount: 0,
+    game: {
+      id: "default-game", 
+      mode: "singles",
+      players: [],
+      balls: [],
+      turnOrder: [],
+      currentBallIndex: 0,
+      status: "setup",
+      createdAt: new Date(),
+      wicketLayout: STANDARD_9_WICKET_LAYOUT
+    }
+  }), []);
+
+  // Query for user's match history (only when authenticated)
+  const { data: userMatches, isLoading: isLoadingHistory } = useQuery({
+    queryKey: ['/api/users/me/matches'],
+    enabled: !!user,
+  });
+
+  // Query for all matches (used for main match list)
+  const { data: allMatches, isLoading: isLoadingMatches } = useQuery({
+    queryKey: ['/api/matches'],
+  });
+
+  // Normalized matches array
+  const matches: Match[] = useMemo(() => 
+    Array.isArray(allMatches) ? allMatches : [], 
+    [allMatches]
+  );
+
+  // Current match state
+  const [currentMatchId, setCurrentMatchId] = useState<string>(() => {
+    return matches.length > 0 ? matches[0].id : defaultMatch.id;
+  });
+
+  // Update currentMatchId when matches data loads from API
+  useEffect(() => {
+    if (Array.isArray(allMatches) && allMatches.length > 0) {
+      // If current match ID doesn't exist in loaded matches, switch to first match
+      if (!allMatches.find(m => m.id === currentMatchId)) {
+        setCurrentMatchId(allMatches[0].id);
+      }
+    } else if (!isLoadingMatches) {
+      // If no matches loaded and not loading, use default
+      setCurrentMatchId(defaultMatch.id);
+    }
+  }, [allMatches, isLoadingMatches, currentMatchId, defaultMatch.id]);
+
+  // Memoized lookup maps for performance optimization
+  const matchesById = useMemo(() => {
+    const map: Record<string, Match> = {};
+    matches.forEach(match => {
+      map[match.id] = match;
+    });
+    map[defaultMatch.id] = defaultMatch;
+    return map;
+  }, [matches, defaultMatch]);
+
+  const currentMatch = useMemo(() => 
+    matchesById[currentMatchId] || defaultMatch,
+    [matchesById, currentMatchId, defaultMatch]
+  );
+
+  const playersById = useMemo(() => {
+    const map: Record<string, Player> = {};
+    currentMatch.game.players?.forEach(player => {
+      map[player.id] = player;
+    });
+    return map;
+  }, [currentMatch.game.players]);
+
+  const ballsById = useMemo(() => {
+    const map: Record<string, Ball> = {};
+    currentMatch.game.balls?.forEach(ball => {
+      map[ball.id] = ball;
+    });
+    return map;
+  }, [currentMatch.game.balls]);
+
+  // Mutations for match operations with scoped invalidation
+  const createMatchMutation = useMutation({
+    mutationFn: async (matchData: CreateMatchRequest) => {
+      const response = await apiRequest('POST', '/api/matches', matchData);
+      return response.json();
+    },
+    onSuccess: () => {
+      // Scoped invalidation instead of blanket invalidation
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      if (user) {
+        queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+      }
+    },
+  });
+
+  const updateMatchMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Match> }) => {
+      const response = await apiRequest('PUT', `/api/matches/${id}`, updates);
+      return response.json();
+    },
+    onSuccess: () => {
+      // Scoped invalidation instead of blanket invalidation
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      if (user) {
+        queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+      }
+    },
+  });
+
+  const deleteMatchMutation = useMutation({
+    mutationFn: async (matchId: string) => {
+      const response = await apiRequest('DELETE', `/api/matches/${matchId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
+      if (user) {
+        queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
+      }
+    },
+  });
+
+  return {
+    // Data
+    matches,
+    userMatches: Array.isArray(userMatches) ? userMatches : undefined,
+    defaultMatch,
+    currentMatchId,
+    setCurrentMatchId,
+    isLoading: isLoadingMatches || isLoadingHistory,
+    
+    // Optimized lookups
+    matchesById,
+    playersById,
+    ballsById,
+    currentMatch,
+    
+    // Mutations
+    createMatch: createMatchMutation.mutateAsync,
+    updateMatch: (id: string, updates: Partial<Match>) => 
+      updateMatchMutation.mutateAsync({ id, updates }),
+    deleteMatch: deleteMatchMutation.mutateAsync,
+    isCreating: createMatchMutation.isPending,
+    isUpdating: updateMatchMutation.isPending,
+    isDeleting: deleteMatchMutation.isPending,
+  };
+}

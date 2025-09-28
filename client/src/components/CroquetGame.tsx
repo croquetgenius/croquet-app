@@ -19,8 +19,7 @@ interface CreateMatchRequest {
   isShared?: boolean;
   spectatorCount?: number;
 }
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useCroquetData } from "@/hooks/useCroquetData";
 import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
@@ -34,105 +33,41 @@ export default function CroquetGame() {
   // Get theme context
   const { theme, toggleTheme } = useTheme();
 
-  // Query for user's match history (only when authenticated)
-  const { data: userMatches, isLoading: isLoadingHistory } = useQuery({
-    queryKey: ['/api/users/me/matches'],
-    enabled: !!user,
-  });
-
-  // Query for all matches (used for main match list)
-  const { data: allMatches, isLoading: isLoadingMatches } = useQuery({
-    queryKey: ['/api/matches'],
-  });
-
-  // Mutations for match operations
-  const createMatchMutation = useMutation({
-    mutationFn: async (matchData: CreateMatchRequest) => {
-      const response = await apiRequest('POST', '/api/matches', matchData);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
-    },
-  });
-
-  const updateMatchMutation = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Match> }) => {
-      const response = await apiRequest('PUT', `/api/matches/${id}`, updates);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
-    },
-  });
-
-  const deleteMatchMutation = useMutation({
-    mutationFn: async (matchId: string) => {
-      const response = await apiRequest('DELETE', `/api/matches/${matchId}`);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/matches'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users/me/matches'] });
-    },
-  });
+  // Use centralized data management hook
+  const {
+    matches,
+    userMatches,
+    currentMatch,
+    currentMatchId,
+    setCurrentMatchId,
+    isLoading,
+    playersById,
+    ballsById,
+    createMatch,
+    updateMatch,
+    deleteMatch,
+    isCreating,
+    isUpdating,
+    isDeleting
+  } = useCroquetData();
 
   // Function to handle logout
   const handleLogout = () => {
     window.location.href = "/api/logout";
   };
 
-  // Use API data for matches, fallback to default if no data
-  const matches: Match[] = Array.isArray(allMatches) ? allMatches : [];
-  
-  // Default match for when no matches exist
-  const defaultMatch: Match = {
-    id: "default-match",
-    isShared: false,
-    spectatorCount: 0,
-    game: {
-      id: "default-game", 
-      mode: "singles",
-      players: [],
-      balls: [],
-      turnOrder: [],
-      currentBallIndex: 0,
-      status: "setup",
-      createdAt: new Date(),
-      wicketLayout: STANDARD_9_WICKET_LAYOUT
-    }
-  };
-
-  // Set currentMatchId to first available match or default
-  const [currentMatchId, setCurrentMatchId] = useState<string>(() => {
-    return matches.length > 0 ? matches[0].id : defaultMatch.id;
-  });
-
   // Selected player for editing (independent of whose turn it is)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  // Update currentMatchId when matches data loads from API
-  useEffect(() => {
-    if (Array.isArray(allMatches) && allMatches.length > 0) {
-      // If current match ID doesn't exist in loaded matches, switch to first match
-      if (!allMatches.find(m => m.id === currentMatchId)) {
-        setCurrentMatchId(allMatches[0].id);
-      }
-    } else if (!isLoadingMatches) {
-      // If no matches loaded and not loading, use default
-      setCurrentMatchId(defaultMatch.id);
-    }
-  }, [allMatches, isLoadingMatches, currentMatchId, defaultMatch.id]);
+  // Temporary alias to restore type safety during refactoring
+  const matchContext = currentMatch;
 
   // Auto-select first player if none selected and players exist
   useEffect(() => {
-    const currentMatch = matches.find(m => m.id === currentMatchId) || defaultMatch;
     if (!selectedPlayerId && currentMatch.game.players.length > 0) {
       setSelectedPlayerId(currentMatch.game.players[0].id);
     }
-  }, [selectedPlayerId, currentMatchId, matches, defaultMatch]);
+  }, [selectedPlayerId, currentMatch]);
 
   const [newPlayerName, setNewPlayerName] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
@@ -144,11 +79,8 @@ export default function CroquetGame() {
   const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
 
-  // Get the currently selected match
-  const match = matches.find(m => m.id === currentMatchId) || defaultMatch;
-  
   // Loading state
-  if (isLoadingMatches) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
@@ -157,11 +89,6 @@ export default function CroquetGame() {
         </div>
       </div>
     );
-  }
-
-  // Safety check - if no match exists, return early
-  if (!match) {
-    return <div>Loading...</div>;
   }
 
   // Function to open new match dialog
@@ -230,7 +157,7 @@ export default function CroquetGame() {
           playerNames: [player1.trim(), player2.trim()]
         };
         
-        const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
+        const createdMatch = await createMatch(newMatchData);
         setCurrentMatchId(createdMatch.id);
         resetNewMatchDialog();
       } else {
@@ -249,7 +176,7 @@ export default function CroquetGame() {
           teamNames: [teamNames[0].trim(), teamNames[1].trim()]
         };
         
-        const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
+        const createdMatch = await createMatch(newMatchData);
         setCurrentMatchId(createdMatch.id);
         resetNewMatchDialog();
       }
@@ -260,15 +187,16 @@ export default function CroquetGame() {
   };
 
   // Function to delete a match
-  const deleteMatch = async (matchId: string) => {
+  const handleDeleteMatch = async (matchId: string) => {
     try {
       // Don't allow deleting the current match if it's the one being viewed
       if (matchId === currentMatchId) {
-        // Switch to default match before deleting
-        setCurrentMatchId(defaultMatch.id);
+        // Switch to first available match or default
+        const remainingMatches = matches.filter(m => m.id !== matchId);
+        setCurrentMatchId(remainingMatches.length > 0 ? remainingMatches[0].id : currentMatch.id);
       }
       
-      await deleteMatchMutation.mutateAsync(matchId);
+      await deleteMatch(matchId);
       console.log('Match deleted successfully:', matchId);
     } catch (error) {
       console.error('Failed to delete match:', error);
@@ -278,16 +206,13 @@ export default function CroquetGame() {
   // Function to update the current match using API
   const updateCurrentMatch = async (updates: Partial<Match>) => {
     // Check if we're trying to update the default match (which doesn't exist in DB)
-    if (currentMatchId === defaultMatch.id) {
+    if (currentMatchId === "default-match") {
       console.error('Cannot update default match - create a new match instead');
       return;
     }
 
     try {
-      await updateMatchMutation.mutateAsync({
-        id: currentMatchId,
-        updates
-      });
+      await updateMatch(currentMatchId, updates);
       console.log('Match updated successfully:', currentMatchId);
     } catch (error) {
       console.error('Failed to update match:', error);
@@ -318,7 +243,7 @@ export default function CroquetGame() {
   const startGame = () => {
     updateCurrentMatch({
       game: {
-        ...match.game,
+        ...currentMatch.game,
         status: "playing"
       }
     });
@@ -327,16 +252,16 @@ export default function CroquetGame() {
   const resetGame = () => {
     updateCurrentMatch({
       game: {
-        ...match.game,
+        ...currentMatch.game,
         status: "setup",
         currentBallIndex: 0,
-        balls: match.game.balls?.map(ball => ({
+        balls: currentMatch.game.balls?.map((ball: Ball) => ({
           ...ball,
           wicket: 1,
           isFinished: false,
           deadOn: []
         })) || [],
-        players: match.game.players.map(p => ({
+        players: currentMatch.game.players.map((p: Player) => ({
           ...p,
           wicket: 1,
           isFinished: false,
@@ -347,7 +272,7 @@ export default function CroquetGame() {
   };
 
   // Check winning conditions for the current game mode
-  const checkWinningConditions = (updatedGame: typeof match.game) => {
+  const checkWinningConditions = (updatedGame: typeof currentMatch.game) => {
     if (updatedGame.mode === "singles") {
       // In singles mode, a player wins when both their balls complete all wickets
       for (const player of updatedGame.players) {
@@ -377,11 +302,11 @@ export default function CroquetGame() {
 
   const advanceBallWicket = (ballId: string) => {
     // Block actions if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     const updatedGame = {
-      ...match.game,
-      balls: match.game.balls?.map(ball => 
+      ...matchContext.game,
+      balls: matchContext.game.balls?.map(ball => 
         ball.id === ballId 
           ? { 
               ...ball, 
@@ -407,11 +332,11 @@ export default function CroquetGame() {
 
   const retreatBallWicket = (ballId: string) => {
     // Block actions if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     const updatedGame = {
-      ...match.game,
-      balls: match.game.balls?.map(ball => 
+      ...matchContext.game,
+      balls: matchContext.game.balls?.map(ball => 
         ball.id === ballId 
           ? { 
               ...ball, 
@@ -432,11 +357,11 @@ export default function CroquetGame() {
 
   const setBallWicket = (ballId: string, wicketNumber: number) => {
     // Block actions if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     const updatedGame = {
-      ...match.game,
-      balls: match.game.balls?.map(ball => 
+      ...matchContext.game,
+      balls: matchContext.game.balls?.map(ball => 
         ball.id === ballId 
           ? { 
               ...ball, 
@@ -462,24 +387,24 @@ export default function CroquetGame() {
 
   const nextBall = () => {
     // Block turn advancement if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     updateCurrentMatch({
       game: {
-        ...match.game,
-        currentBallIndex: (match.game.currentBallIndex + 1) % match.game.turnOrder.length
+        ...matchContext.game,
+        currentBallIndex: (matchContext.game.currentBallIndex + 1) % matchContext.game.turnOrder.length
       }
     });
   };
 
   const markBallDead = (ballId: string, targetBallId: string) => {
     // Block actions if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     updateCurrentMatch({
       game: {
-        ...match.game,
-        balls: match.game.balls?.map(ball =>
+        ...matchContext.game,
+        balls: matchContext.game.balls?.map(ball =>
           ball.id === ballId
             ? { ...ball, deadOn: [...ball.deadOn, targetBallId] }
             : ball
@@ -490,12 +415,12 @@ export default function CroquetGame() {
 
   const removeBallDead = (ballId: string, targetBallId: string) => {
     // Block actions if game is finished
-    if (match.game.status === "finished") return;
+    if (matchContext.game.status === "finished") return;
     
     updateCurrentMatch({
       game: {
-        ...match.game,
-        balls: match.game.balls?.map(ball =>
+        ...matchContext.game,
+        balls: matchContext.game.balls?.map(ball =>
           ball.id === ballId
             ? { ...ball, deadOn: ball.deadOn.filter(id => id !== targetBallId) }
             : ball
@@ -520,13 +445,13 @@ export default function CroquetGame() {
   };
 
   // Ball-based turn logic with null checking
-  const currentBallId = match?.game?.turnOrder?.[match.game.currentBallIndex];
-  const currentBall = currentBallId ? match.game.balls?.find(ball => ball.id === currentBallId) : undefined;
-  const currentBallPlayer = currentBall && match.game.players ? match.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
-  const selectedPlayer = selectedPlayerId && match.game.players ? match.game.players.find(p => p.id === selectedPlayerId) : null;
+  const currentBallId = matchContext?.game?.turnOrder?.[matchContext.game.currentBallIndex];
+  const currentBall = currentBallId ? matchContext.game.balls?.find(ball => ball.id === currentBallId) : undefined;
+  const currentBallPlayer = currentBall && matchContext.game.players ? matchContext.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
+  const selectedPlayer = selectedPlayerId && matchContext.game.players ? matchContext.game.players.find(p => p.id === selectedPlayerId) : null;
 
   // Safety check to prevent errors when match is deleted or invalid
-  if (!match || !match.game) {
+  if (!matchContext || !matchContext.game) {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto p-4 max-w-6xl">
@@ -693,7 +618,7 @@ export default function CroquetGame() {
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteMatch(m.id);
+                        handleDeleteMatch(m.id);
                       }}
                       className="h-6 w-6 p-0"
                       data-testid={`button-delete-${m.id}`}
@@ -705,9 +630,9 @@ export default function CroquetGame() {
               ))}
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              Current match: <span className="font-medium">{match.id}</span> - 
-              Status: <span className="font-medium capitalize">{match.game.status}</span>
-              {match.isShared && <span> - Shared</span>}
+              Current match: <span className="font-medium">{matchContext.id}</span> - 
+              Status: <span className="font-medium capitalize">{matchContext.game.status}</span>
+              {matchContext.isShared && <span> - Shared</span>}
             </div>
           </CardContent>
         </Card>
@@ -740,7 +665,7 @@ export default function CroquetGame() {
 
           <TabsContent value="game" className="space-y-6">
             {/* Winner Banner */}
-            {match.game.status === "finished" && match.game.winnerName && (
+            {matchContext.game.status === "finished" && matchContext.game.winnerName && (
               <Card className="border-croquet-completed bg-croquet-completed/10">
                 <CardContent className="py-6">
                   <div className="text-center space-y-2">
@@ -750,15 +675,15 @@ export default function CroquetGame() {
                       <Crown className="w-6 h-6 text-croquet-completed" />
                     </div>
                     <p className="text-lg">
-                      <span className="font-semibold">{match.game.winnerName}</span>
-                      {match.game.winnerType === 'team' ? ' team' : ''} wins!
+                      <span className="font-semibold">{matchContext.game.winnerName}</span>
+                      {matchContext.game.winnerType === 'team' ? ' team' : ''} wins!
                     </p>
-                    {match.game.mode === "singles" && (
+                    {matchContext.game.mode === "singles" && (
                       <p className="text-sm text-muted-foreground">
                         Both balls completed all 9 wickets
                       </p>
                     )}
-                    {match.game.mode === "doubles" && (
+                    {matchContext.game.mode === "doubles" && (
                       <p className="text-sm text-muted-foreground">
                         Both team members completed all 9 wickets
                       </p>
@@ -771,17 +696,17 @@ export default function CroquetGame() {
               <div className="lg:col-span-2 space-y-4">
                 {/* Players */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {match.game.players.map((player, index) => (
+                  {matchContext.game.players.map((player, index) => (
                     <PlayerCard
                       key={player.id}
                       player={player}
-                      playerBalls={match.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || []}
-                      team={match.game.teams?.find(team => team.id === player.teamId)}
-                      gameMode={match.game.mode}
+                      playerBalls={matchContext.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || []}
+                      team={matchContext.game.teams?.find(team => team.id === player.teamId)}
+                      gameMode={matchContext.game.mode}
                       isCurrentTurn={currentBallPlayer?.id === player.id}
                       currentBallId={currentBallId}
                       isSelectedPlayer={selectedPlayerId === player.id}
-                      allBalls={match.game.balls || []}
+                      allBalls={matchContext.game.balls || []}
                       onAdvanceBallWicket={advanceBallWicket}
                       onRetreatBallWicket={retreatBallWicket}
                       onSelectPlayer={() => selectPlayer(player.id)}
@@ -794,12 +719,12 @@ export default function CroquetGame() {
 
               <div className="space-y-4">
                 <GameControls
-                  gameStatus={match.game.status}
+                  gameStatus={matchContext.game.status}
                   currentBall={currentBall}
                   currentBallPlayer={currentBallPlayer}
-                  gameMode={match.game.mode}
-                  playerCount={match.game.players.length}
-                  spectatorCount={match.spectatorCount}
+                  gameMode={matchContext.game.mode}
+                  playerCount={matchContext.game.players.length}
+                  spectatorCount={matchContext.spectatorCount}
                   onStartGame={startGame}
                   onResetGame={resetGame}
                   onShareMatch={() => setShareDialogOpen(true)}
@@ -816,18 +741,18 @@ export default function CroquetGame() {
               </CardHeader>
               <CardContent>
                 <CroquetField
-                  players={match.game.players}
-                  balls={match.game.balls || []}
-                  gameMode={match.game.mode}
+                  players={matchContext.game.players}
+                  balls={matchContext.game.balls || []}
+                  gameMode={matchContext.game.mode}
                   currentBallId={currentBallId}
-                  wicketLayout={match.game.wicketLayout}
+                  wicketLayout={matchContext.game.wicketLayout}
                   onBallWicketClick={(ballId: string, wicketNumber: number) => {
-                    if (currentBall && match.game.status === "playing" && wicketNumber > currentBall.wicket) {
+                    if (currentBall && matchContext.game.status === "playing" && wicketNumber > currentBall.wicket) {
                       setBallWicket(ballId, wicketNumber);
                       console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
                     }
                   }}
-                  isInteractive={match.game.status === "playing"}
+                  isInteractive={matchContext.game.status === "playing"}
                 />
               </CardContent>
             </Card>
@@ -845,31 +770,31 @@ export default function CroquetGame() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="text-muted-foreground">Status:</span>
-                      <span className="ml-2 font-medium capitalize">{match.game.status}</span>
+                      <span className="ml-2 font-medium capitalize">{matchContext.game.status}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Players:</span>
-                      <span className="ml-2 font-medium">{match.game.players.length}</span>
+                      <span className="ml-2 font-medium">{matchContext.game.players.length}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Created:</span>
                       <span className="ml-2 font-medium">
-                        {new Date(match.game.createdAt).toLocaleDateString()}
+                        {new Date(matchContext.game.createdAt).toLocaleDateString()}
                       </span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Shared:</span>
-                      <span className="ml-2 font-medium">{match.isShared ? 'Yes' : 'No'}</span>
+                      <span className="ml-2 font-medium">{matchContext.isShared ? 'Yes' : 'No'}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Note: Player addition now handled through game mode creation */}
-                {match.game.status === "setup" && (
+                {matchContext.game.status === "setup" && (
                   <div className="p-3 bg-muted rounded-lg text-sm">
                     <div className="font-medium mb-1">Setup Complete</div>
                     <div className="text-muted-foreground text-xs">
-                      This match was created with {match.game.mode === "singles" ? "Singles" : "Doubles"} mode. 
+                      This match was created with {matchContext.game.mode === "singles" ? "Singles" : "Doubles"} mode. 
                       Players and balls are automatically configured. Use "New Match" to create a different game.
                     </div>
                   </div>
@@ -878,14 +803,14 @@ export default function CroquetGame() {
                 {/* Current Players */}
                 <div className="space-y-2">
                   <div className="text-sm font-medium">Players in This Match</div>
-                  {match.game.players.length === 0 ? (
+                  {matchContext.game.players.length === 0 ? (
                     <div className="text-sm text-muted-foreground p-2 border rounded">
                       No players in this match yet
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {match.game.players.map((player) => {
-                        const playerBalls = match.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || [];
+                      {matchContext.game.players.map((player) => {
+                        const playerBalls = matchContext.game.balls?.filter(ball => player.ballIds.includes(ball.id)) || [];
                         const primaryBall = playerBalls[0]; // Use first ball for display
                         return (
                           <div key={player.id} className="flex items-center justify-between p-2 border rounded">
@@ -996,7 +921,7 @@ export default function CroquetGame() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {isLoadingHistory ? (
+                  {isLoading ? (
                     <div className="flex items-center justify-center py-8">
                       <div className="text-center">
                         <div className="text-sm text-muted-foreground">Loading your match history...</div>
@@ -1004,8 +929,8 @@ export default function CroquetGame() {
                     </div>
                   ) : Array.isArray(userMatches) && userMatches.length > 0 ? (
                     <div className="space-y-3">
-                      {userMatches.map((dbMatch: DbMatch) => {
-                        const gameState = dbMatch.gameState as Game;
+                      {userMatches.map((match: Match) => {
+                        const gameState = matchContext.game;
                         const players = gameState.players;
                         const balls = gameState.balls || [];
                         
@@ -1015,25 +940,25 @@ export default function CroquetGame() {
                           return playerBalls.length > 0 && playerBalls.every(ball => ball.isFinished);
                         });
                         
-                        const statusColor = dbMatch.status === 'finished' ? 'text-green-600' : 
-                                          dbMatch.status === 'playing' ? 'text-blue-600' : 'text-yellow-600';
+                        const statusColor = gameState.status === 'finished' ? 'text-green-600' : 
+                                          gameState.status === 'playing' ? 'text-blue-600' : 'text-yellow-600';
 
                         return (
                           <div 
-                            key={dbMatch.id} 
+                            key={matchContext.id} 
                             className="p-4 border rounded-lg hover-elevate cursor-pointer"
-                            onClick={() => setCurrentMatchId(dbMatch.id)}
-                            data-testid={`history-match-${dbMatch.id}`}
+                            onClick={() => setCurrentMatchId(matchContext.id)}
+                            data-testid={`history-match-${matchContext.id}`}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-2">
                                   <Calendar className="w-4 h-4 text-muted-foreground" />
                                   <span className="text-sm text-muted-foreground">
-                                    {dbMatch.createdAt ? new Date(dbMatch.createdAt).toLocaleDateString() : 'Unknown date'} at {dbMatch.createdAt ? new Date(dbMatch.createdAt).toLocaleTimeString() : 'Unknown time'}
+                                    {gameState.createdAt ? new Date(gameState.createdAt).toLocaleDateString() : 'Unknown date'} at {gameState.createdAt ? new Date(gameState.createdAt).toLocaleTimeString() : 'Unknown time'}
                                   </span>
                                   <span className={`text-xs font-medium capitalize ${statusColor}`}>
-                                    {dbMatch.status}
+                                    {gameState.status}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2 mb-1">
@@ -1072,7 +997,7 @@ export default function CroquetGame() {
                                 <div className="text-xs text-muted-foreground">
                                   {players.length} players
                                 </div>
-                                {dbMatch.isShared && (
+                                {match.isShared && (
                                   <div className="text-xs text-blue-600">Shared</div>
                                 )}
                               </div>
@@ -1099,8 +1024,8 @@ export default function CroquetGame() {
         <MatchShare
           isOpen={shareDialogOpen}
           onClose={() => setShareDialogOpen(false)}
-          shareCode={match.shareCode}
-          spectatorCount={match.spectatorCount}
+          shareCode={matchContext.shareCode}
+          spectatorCount={matchContext.spectatorCount}
           onGenerateShareCode={enableSharing}
           onDisableSharing={disableSharing}
         />
@@ -1111,7 +1036,7 @@ export default function CroquetGame() {
             <DialogHeader>
               <DialogTitle>Create New Match</DialogTitle>
               <DialogDescription>
-                Choose your game mode and enter player names for your croquet match.
+                Choose your game mode and enter player names for your croquet matchContext.
               </DialogDescription>
             </DialogHeader>
             
