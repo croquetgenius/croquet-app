@@ -17,6 +17,7 @@ import {
   type MatchResultInsert,
   SINGLES_BALL_SETUP,
   DOUBLES_BALL_SETUP,
+  STANDARD_9_WICKET_LAYOUT,
   users,
   matches,
   matchParticipants,
@@ -100,7 +101,7 @@ export class DatabaseStorage implements IStorage {
       turnOrder,
       status: "setup",
       createdAt: new Date(),
-      wicketLayout: [], // Will use default from schema
+      wicketLayout: STANDARD_9_WICKET_LAYOUT
     };
   }
 
@@ -152,7 +153,7 @@ export class DatabaseStorage implements IStorage {
       turnOrder,
       status: "setup",
       createdAt: new Date(),
-      wicketLayout: [], // Will use default from schema
+      wicketLayout: STANDARD_9_WICKET_LAYOUT
     };
   }
 
