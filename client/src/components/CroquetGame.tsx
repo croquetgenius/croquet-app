@@ -6,8 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun } from "lucide-react";
-import { Player, Game, Match, User, STANDARD_9_WICKET_LAYOUT, getAvailablePlayerColors, type DbMatch, type InsertMatch } from "@shared/schema";
+import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus } from "lucide-react";
+import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -16,7 +16,7 @@ import CroquetField from "./CroquetField";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
 import MatchShare from "./MatchShare";
-import ColorPicker from "./ColorPicker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function CroquetGame() {
   // Get user authentication info
@@ -112,10 +112,14 @@ export default function CroquetGame() {
   }, [selectedPlayerId, currentMatchId, matches, defaultMatch]);
 
   const [newPlayerName, setNewPlayerName] = useState("");
-  const [newPlayerColor, setNewPlayerColor] = useState("#3b82f6");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [newMatchDialogOpen, setNewMatchDialogOpen] = useState(false);
-  const [newMatchPlayers, setNewMatchPlayers] = useState<Player[]>([]);
+  
+  // New match setup state
+  const [gameMode, setGameMode] = useState<GameMode>("singles");
+  const [singlesPlayers, setSinglesPlayers] = useState<[string, string]>(["", ""]);
+  const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
+  const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
 
   // Get the currently selected match
   const match = matches.find(m => m.id === currentMatchId) || defaultMatch;
@@ -139,62 +143,93 @@ export default function CroquetGame() {
 
   // Function to open new match dialog
   const openNewMatchDialog = () => {
-    setNewMatchPlayers([]);
+    // Reset all new match state
+    setGameMode("singles");
+    setSinglesPlayers(["", ""]);
+    setDoublesPlayers(["", "", "", ""]);
+    setTeamNames(["Team A", "Team B"]);
     setNewPlayerName("");
-    setNewPlayerColor("#3b82f6");
     setNewMatchDialogOpen(true);
   };
 
-  // Function to add player to new match dialog
-  const addPlayerToNewMatch = () => {
-    if (newPlayerName.trim()) {
-      // Check for color conflicts
-      const isColorTaken = newMatchPlayers.some(p => p.color === newPlayerColor);
-      const availableColors = getAvailablePlayerColors(newMatchPlayers);
-      const finalColor = isColorTaken && availableColors.length > 0 ? availableColors[0] : newPlayerColor;
-      
-      const newPlayer: Player = {
-        id: Date.now().toString(),
-        name: newPlayerName.trim(),
-        color: finalColor,
-        wicket: 1,
-        isFinished: false,
-        deadOn: []
-      };
-      
-      setNewMatchPlayers(prev => [...prev, newPlayer]);
-      setNewPlayerName("");
-      setNewPlayerColor("#3b82f6");
-    }
+  // Function to handle player name input for singles mode
+  const updateSinglesPlayer = (index: 0 | 1, value: string) => {
+    setSinglesPlayers(prev => {
+      const updated = [...prev] as [string, string];
+      updated[index] = value;
+      return updated;
+    });
   };
 
-  // Function to remove player from new match dialog
-  const removePlayerFromNewMatch = (playerId: string) => {
-    setNewMatchPlayers(prev => prev.filter(p => p.id !== playerId));
+  // Function to handle player name input for doubles mode
+  const updateDoublesPlayer = (index: 0 | 1 | 2 | 3, value: string) => {
+    setDoublesPlayers(prev => {
+      const updated = [...prev] as [string, string, string, string];
+      updated[index] = value;
+      return updated;
+    });
+  };
+
+  // Function to handle team name input for doubles mode
+  const updateTeamName = (index: 0 | 1, value: string) => {
+    setTeamNames(prev => {
+      const updated = [...prev] as [string, string];
+      updated[index] = value;
+      return updated;
+    });
+  };
+
+  // Function to reset new match dialog
+  const resetNewMatchDialog = () => {
+    setGameMode("singles");
+    setSinglesPlayers(["", ""]);
+    setDoublesPlayers(["", "", "", ""]);
+    setTeamNames(["Team A", "Team B"]);
+    setNewPlayerName("");
+    setNewMatchDialogOpen(false);
   };
 
   // Function to create the match with players using API
   const createMatchWithPlayers = async () => {
     try {
-      const newMatchData: InsertMatch = {
-        isShared: false,
-        spectatorCount: 0,
-        game: {
-          id: Date.now().toString(),
-          players: [...newMatchPlayers],
-          currentPlayerIndex: 0,
-          status: "setup",
-          createdAt: new Date(),
-          wicketLayout: STANDARD_9_WICKET_LAYOUT
+      // Validate input based on game mode
+      if (gameMode === "singles") {
+        const [player1, player2] = singlesPlayers;
+        if (!player1.trim() || !player2.trim()) {
+          console.error('Both player names are required for Singles mode');
+          return;
         }
-      };
-
-      const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
-      
-      // Set the current match to the new one and close dialog
-      setCurrentMatchId(createdMatch.id);
-      setNewMatchDialogOpen(false);
-      setNewMatchPlayers([]);
+        
+        const newMatchData: InsertMatch = {
+          isShared: false,
+          spectatorCount: 0,
+          gameMode,
+          playerNames: [player1.trim(), player2.trim()]
+        };
+        
+        const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
+        setCurrentMatchId(createdMatch.id);
+        resetNewMatchDialog();
+      } else {
+        // Doubles mode
+        const [player1, player2, player3, player4] = doublesPlayers;
+        if (!player1.trim() || !player2.trim() || !player3.trim() || !player4.trim()) {
+          console.error('All four player names are required for Doubles mode');
+          return;
+        }
+        
+        const newMatchData: InsertMatch = {
+          isShared: false,
+          spectatorCount: 0,
+          gameMode,
+          playerNames: [player1.trim(), player2.trim(), player3.trim(), player4.trim()],
+          teamNames: [teamNames[0].trim(), teamNames[1].trim()]
+        };
+        
+        const createdMatch = await createMatchMutation.mutateAsync(newMatchData);
+        setCurrentMatchId(createdMatch.id);
+        resetNewMatchDialog();
+      }
     } catch (error) {
       console.error('Failed to create match:', error);
       // Handle error - could show a toast or error message
@@ -245,46 +280,8 @@ export default function CroquetGame() {
     return `${playerNames} - ${dateStr}`;
   };
 
-  const addPlayer = () => {
-    if (newPlayerName.trim() && match.game.status === "setup") {
-      // Check for color conflicts
-      const isColorTaken = match.game.players.some(p => p.color === newPlayerColor);
-      const availableColors = getAvailablePlayerColors(match.game.players);
-      const finalColor = isColorTaken && availableColors.length > 0 ? availableColors[0] : newPlayerColor;
-      
-      const newPlayer: Player = {
-        id: Date.now().toString(),
-        name: newPlayerName.trim(),
-        color: finalColor,
-        wicket: 1,
-        isFinished: false,
-        deadOn: []
-      };
-      
-      updateCurrentMatch({
-        game: {
-          ...match.game,
-          players: [...match.game.players, newPlayer]
-        }
-      });
-      setNewPlayerName("");
-      setNewPlayerColor("#3b82f6"); // Reset to default color
-      console.log(`Added player: ${newPlayerName} with color: ${newPlayerColor}`);
-    }
-  };
-
-  const removePlayer = (playerId: string) => {
-    if (match.game.status === "setup") {
-      updateCurrentMatch({
-        game: {
-          ...match.game,
-          players: match.game.players.filter(p => p.id !== playerId),
-          currentPlayerIndex: 0
-        }
-      });
-      console.log(`Removed player: ${playerId}`);
-    }
-  };
+  // Note: Individual player addition/removal removed
+  // Players are now managed through game mode creation with proper ball assignments
 
   const startGame = () => {
     updateCurrentMatch({
@@ -705,33 +702,13 @@ export default function CroquetGame() {
                   </div>
                 </div>
 
-                {/* Add Player to Current Match (only in setup) */}
+                {/* Note: Player addition now handled through game mode creation */}
                 {match.game.status === "setup" && (
-                  <div className="space-y-3">
-                    <div className="text-sm font-medium">Add Player to This Match</div>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Enter player name"
-                        value={newPlayerName}
-                        onChange={(e) => setNewPlayerName(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && addPlayer()}
-                        className="flex-1"
-                        data-testid="input-player-name"
-                      />
-                      <ColorPicker
-                        value={newPlayerColor}
-                        onChange={setNewPlayerColor}
-                      />
-                      <Button 
-                        onClick={addPlayer}
-                        disabled={!newPlayerName.trim()}
-                        data-testid="button-add-player"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      Add players to the current match while it's in setup mode
+                  <div className="p-3 bg-muted rounded-lg text-sm">
+                    <div className="font-medium mb-1">Setup Complete</div>
+                    <div className="text-muted-foreground text-xs">
+                      This match was created with {match.game.mode === "singles" ? "Singles" : "Doubles"} mode. 
+                      Players and balls are automatically configured. Use "New Match" to create a different game.
                     </div>
                   </div>
                 )}
@@ -758,16 +735,6 @@ export default function CroquetGame() {
                               (Wicket {player.wicket})
                             </span>
                           </div>
-                          {match.game.status === "setup" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => removePlayer(player.id)}
-                              data-testid={`button-remove-${player.id}`}
-                            >
-                              <Minus className="w-4 h-4" />
-                            </Button>
-                          )}
                         </div>
                       ))}
                     </div>
@@ -961,68 +928,117 @@ export default function CroquetGame() {
 
         {/* New Match Setup Dialog */}
         <Dialog open={newMatchDialogOpen} onOpenChange={setNewMatchDialogOpen}>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>Create New Match</DialogTitle>
               <DialogDescription>
-                Add players to your new croquet match. You can add more players later.
+                Choose your game mode and enter player names for your croquet match.
               </DialogDescription>
             </DialogHeader>
             
-            <div className="space-y-4">
-              {/* Add Player Section */}
+            <div className="space-y-6">
+              {/* Game Mode Selection */}
               <div className="space-y-3">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter player name"
-                    value={newPlayerName}
-                    onChange={(e) => setNewPlayerName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addPlayerToNewMatch()}
-                    className="flex-1"
-                    data-testid="input-new-match-player-name"
-                  />
-                  <ColorPicker
-                    value={newPlayerColor}
-                    onChange={setNewPlayerColor}
-                  />
-                  <Button 
-                    onClick={addPlayerToNewMatch}
-                    disabled={!newPlayerName.trim()}
-                    data-testid="button-add-new-match-player"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </div>
+                <div className="text-sm font-medium">Game Mode</div>
+                <Select value={gameMode} onValueChange={(value: GameMode) => setGameMode(value)}>
+                  <SelectTrigger data-testid="select-game-mode">
+                    <SelectValue placeholder="Select game mode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="singles">Singles (2 players, 2 balls each)</SelectItem>
+                    <SelectItem value="doubles">Doubles (4 players, 1 ball each, 2 teams)</SelectItem>
+                  </SelectContent>
+                </Select>
                 <div className="text-xs text-muted-foreground">
-                  Choose a name and color for each player
+                  {gameMode === "singles" 
+                    ? "Traditional singles play with two players, each controlling two balls (Blue/Red and Black/Yellow)"
+                    : "Team play with four players in two teams, each player controlling one ball"
+                  }
                 </div>
               </div>
 
-              {/* Player List */}
-              {newMatchPlayers.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-sm font-medium">Players ({newMatchPlayers.length})</div>
+              {/* Player Setup for Singles */}
+              {gameMode === "singles" && (
+                <div className="space-y-3">
+                  <div className="text-sm font-medium">Player Names</div>
                   <div className="space-y-2">
-                    {newMatchPlayers.map((player) => (
-                      <div key={player.id} className="flex items-center justify-between p-2 border rounded">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-4 h-4 rounded-full border border-input"
-                            style={{ backgroundColor: player.color }}
-                            data-testid={`new-match-player-color-${player.id}`}
-                          />
-                          <span>{player.name}</span>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => removePlayerFromNewMatch(player.id)}
-                          data-testid={`button-remove-new-match-${player.id}`}
-                        >
-                          <Minus className="w-4 h-4" />
-                        </Button>
+                    <Input
+                      placeholder="Player 1 name"
+                      value={singlesPlayers[0]}
+                      onChange={(e) => updateSinglesPlayer(0, e.target.value)}
+                      data-testid="input-singles-player-1"
+                    />
+                    <Input
+                      placeholder="Player 2 name"
+                      value={singlesPlayers[1]}
+                      onChange={(e) => updateSinglesPlayer(1, e.target.value)}
+                      data-testid="input-singles-player-2"
+                    />
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Each player will control Blue/Red and Black/Yellow balls respectively
+                  </div>
+                </div>
+              )}
+
+              {/* Player Setup for Doubles */}
+              {gameMode === "doubles" && (
+                <div className="space-y-4">
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium">Team Names</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        placeholder="Team A name"
+                        value={teamNames[0]}
+                        onChange={(e) => updateTeamName(0, e.target.value)}
+                        data-testid="input-team-1-name"
+                      />
+                      <Input
+                        placeholder="Team B name"
+                        value={teamNames[1]}
+                        onChange={(e) => updateTeamName(1, e.target.value)}
+                        data-testid="input-team-2-name"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium">Player Names</div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <div className="text-xs font-medium text-muted-foreground">{teamNames[0]} Players</div>
+                        <Input
+                          placeholder="Player 1 name"
+                          value={doublesPlayers[0]}
+                          onChange={(e) => updateDoublesPlayer(0, e.target.value)}
+                          data-testid="input-doubles-player-1"
+                        />
+                        <Input
+                          placeholder="Player 2 name"
+                          value={doublesPlayers[1]}
+                          onChange={(e) => updateDoublesPlayer(1, e.target.value)}
+                          data-testid="input-doubles-player-2"
+                        />
                       </div>
-                    ))}
+                      <div className="space-y-2">
+                        <div className="text-xs font-medium text-muted-foreground">{teamNames[1]} Players</div>
+                        <Input
+                          placeholder="Player 3 name"
+                          value={doublesPlayers[2]}
+                          onChange={(e) => updateDoublesPlayer(2, e.target.value)}
+                          data-testid="input-doubles-player-3"
+                        />
+                        <Input
+                          placeholder="Player 4 name"
+                          value={doublesPlayers[3]}
+                          onChange={(e) => updateDoublesPlayer(3, e.target.value)}
+                          data-testid="input-doubles-player-4"
+                        />
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Players will control Blue, Red, Black, and Yellow balls respectively
+                    </div>
                   </div>
                 </div>
               )}
@@ -1031,7 +1047,7 @@ export default function CroquetGame() {
               <div className="flex gap-2 pt-4">
                 <Button
                   variant="outline"
-                  onClick={() => setNewMatchDialogOpen(false)}
+                  onClick={resetNewMatchDialog}
                   className="flex-1"
                   data-testid="button-cancel-new-match"
                 >
@@ -1041,6 +1057,11 @@ export default function CroquetGame() {
                   onClick={createMatchWithPlayers}
                   className="flex-1"
                   data-testid="button-create-new-match"
+                  disabled={
+                    gameMode === "singles" 
+                      ? !singlesPlayers[0].trim() || !singlesPlayers[1].trim()
+                      : !doublesPlayers.every(name => name.trim())
+                  }
                 >
                   Create Match
                 </Button>
