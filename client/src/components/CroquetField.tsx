@@ -1,4 +1,4 @@
-import { Player } from "@shared/schema";
+import { Ball, Player, GameMode } from "@shared/schema";
 
 interface WicketPosition {
   wicket: number;
@@ -8,27 +8,34 @@ interface WicketPosition {
 }
 
 interface CroquetFieldProps {
-  players: Player[];
+  balls: Ball[]; // All balls in the game
+  players: Player[]; // Player info for reference
+  gameMode: GameMode;
   wicketLayout: WicketPosition[];
-  onWicketClick?: (wicketNumber: number) => void;
+  onBallWicketClick?: (ballId: string, wicketNumber: number) => void;
+  currentBallId?: string; // Which ball is currently active
   isInteractive?: boolean;
 }
 
 export default function CroquetField({ 
-  players, 
+  balls, 
+  players,
+  gameMode,
   wicketLayout, 
-  onWicketClick, 
+  onBallWicketClick, 
+  currentBallId,
   isInteractive = true 
 }: CroquetFieldProps) {
-  const handleWicketClick = (wicketNumber: number) => {
-    if (isInteractive && onWicketClick) {
-      onWicketClick(wicketNumber);
-      console.log(`Wicket ${wicketNumber} clicked`);
+  const handleBallWicketClick = (ballId: string, wicketNumber: number) => {
+    if (isInteractive && onBallWicketClick) {
+      onBallWicketClick(ballId, wicketNumber);
+      const ball = balls.find(b => b.id === ballId);
+      console.log(`Moved ball ${ball?.colorName} to wicket ${wicketNumber}`);
     }
   };
 
-  const getPlayerAtWicket = (wicketNumber: number) => {
-    return players.filter(player => player.wicket === wicketNumber && !player.isFinished);
+  const getBallsAtWicket = (wicketNumber: number) => {
+    return balls.filter(ball => ball.wicket === wicketNumber && !ball.isFinished);
   };
 
   return (
@@ -38,7 +45,7 @@ export default function CroquetField({
       
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
-        const playersAtWicket = item.type === "wicket" ? getPlayerAtWicket(item.wicket) : [];
+        const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
         
         return (
           <div
@@ -59,8 +66,13 @@ export default function CroquetField({
                   ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
                   transition-transform
                 `}
-                onClick={() => handleWicketClick(item.wicket)}
-                disabled={!isInteractive}
+                onClick={() => {
+                  // For now, advance the current ball if one is selected
+                  if (currentBallId) {
+                    handleBallWicketClick(currentBallId, item.wicket);
+                  }
+                }}
+                disabled={!isInteractive || !currentBallId}
                 data-testid={`wicket-${item.wicket}`}
               >
                 {item.wicket}
@@ -73,44 +85,59 @@ export default function CroquetField({
               />
             )}
             
-            {/* Players at this wicket */}
-            {playersAtWicket.map((player, index) => (
-              <div
-                key={player.id}
-                className="absolute w-3 h-3 rounded-full border border-white shadow-sm"
-                style={{
-                  backgroundColor: player.color,
-                  left: `${-6 + index * 8}px`,
-                  top: `${-16 - index * 6}px`,
-                }}
-                title={`${player.name} - Wicket ${player.wicket}`}
-                data-testid={`player-marker-${player.id}`}
-              />
-            ))}
+            {/* Balls at this wicket */}
+            {ballsAtWicket.map((ball, index) => {
+              const player = players.find(p => p.ballIds.includes(ball.id));
+              const isCurrentBall = ball.id === currentBallId;
+              
+              return (
+                <div
+                  key={ball.id}
+                  className={`
+                    absolute w-4 h-4 rounded-full border-2 shadow-sm
+                    ${isCurrentBall ? 'border-croquet-active' : 'border-white'}
+                    ${isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+                  `}
+                  style={{
+                    backgroundColor: ball.color,
+                    left: `${-8 + index * 10}px`,
+                    top: `${-20 - index * 8}px`,
+                  }}
+                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}`}
+                  data-testid={`ball-marker-${ball.id}`}
+                />
+              );
+            })}
           </div>
         );
       })}
       
       {/* Field labels */}
       <div className="absolute top-2 left-2 text-xs text-croquet-boundary font-medium">
-        9-Wicket Field
+        9-Wicket Field ({gameMode === "singles" ? "Singles" : "Doubles"})
       </div>
       
-      {/* Finished players */}
-      {players.filter(player => player.isFinished).map((player, index) => (
-        <div
-          key={player.id}
-          className="absolute bottom-2 right-2"
-          style={{ marginRight: `${index * 16}px` }}
-        >
-          <div 
-            className="w-4 h-4 rounded-full border-2 border-croquet-completed"
-            style={{ backgroundColor: player.color }}
-            title={`${player.name} - Finished!`}
-            data-testid={`finished-player-${player.id}`}
-          />
-        </div>
-      ))}
+      {/* Finished balls */}
+      {balls.filter(ball => ball.isFinished).map((ball, index) => {
+        const player = players.find(p => p.ballIds.includes(ball.id));
+        return (
+          <div
+            key={ball.id}
+            className="absolute bottom-2 right-2"
+            style={{ marginRight: `${index * 18}px` }}
+          >
+            <div 
+              className="w-5 h-5 rounded-full border-2 border-croquet-completed"
+              style={{ backgroundColor: ball.color }}
+              title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Finished!`}
+              data-testid={`finished-ball-${ball.id}`}
+            />
+            <div className="text-xs text-center text-croquet-completed font-medium mt-1">
+              {ball.colorName}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
