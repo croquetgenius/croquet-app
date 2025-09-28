@@ -43,6 +43,7 @@ export default function CroquetGame() {
     isLoading,
     playersById,
     ballsById,
+    playerByBallId,
     createMatch,
     updateMatch,
     deleteMatch,
@@ -61,6 +62,16 @@ export default function CroquetGame() {
 
   // Temporary alias to restore type safety during refactoring
   const matchContext = currentMatch;
+
+  // Optimized ball update helper using O(1) dictionary lookups
+  const updateSingleBall = (ballId: string, updates: Partial<Ball>) => {
+    const existingBall = ballsById[ballId];
+    if (!existingBall) return matchContext.game.balls || [];
+    
+    return matchContext.game.balls?.map(ball => 
+      ball.id === ballId ? { ...ball, ...updates } : ball
+    ) || [];
+  };
 
   // Auto-select first player if none selected and players exist
   useEffect(() => {
@@ -304,17 +315,18 @@ export default function CroquetGame() {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      wicket: currentBall.wicket < 9 ? currentBall.wicket + 1 : currentBall.wicket,
+      isFinished: currentBall.wicket >= 8
+    });
+    
     const updatedGame = {
       ...matchContext.game,
-      balls: matchContext.game.balls?.map(ball => 
-        ball.id === ballId 
-          ? { 
-              ...ball, 
-              wicket: ball.wicket < 9 ? ball.wicket + 1 : ball.wicket,
-              isFinished: ball.wicket >= 8 // Mark finished when advancing to wicket 9
-            }
-          : ball
-      ) || []
+      balls: updatedBalls
     };
     
     // Check for winning conditions
@@ -334,18 +346,19 @@ export default function CroquetGame() {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      wicket: currentBall.wicket > 1 ? currentBall.wicket - 1 : currentBall.wicket,
+      isFinished: false
+    });
+    
     const updatedGame = {
       ...matchContext.game,
-      balls: matchContext.game.balls?.map(ball => 
-        ball.id === ballId 
-          ? { 
-              ...ball, 
-              wicket: ball.wicket > 1 ? ball.wicket - 1 : ball.wicket,
-              isFinished: false // Ball can't be finished if it retreats a wicket
-            }
-          : ball
-      ) || [],
-      status: "playing" as const // Reset game status if ball retreats
+      balls: updatedBalls,
+      status: "playing" as const
     };
     
     updateCurrentMatch({ game: updatedGame });
@@ -359,17 +372,18 @@ export default function CroquetGame() {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      wicket: wicketNumber,
+      isFinished: wicketNumber >= 9
+    });
+    
     const updatedGame = {
       ...matchContext.game,
-      balls: matchContext.game.balls?.map(ball => 
-        ball.id === ballId 
-          ? { 
-              ...ball, 
-              wicket: wicketNumber,
-              isFinished: wicketNumber >= 9
-            }
-          : ball
-      ) || []
+      balls: updatedBalls
     };
     
     // Check for winning conditions
@@ -401,14 +415,18 @@ export default function CroquetGame() {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      deadOn: [...currentBall.deadOn, targetBallId]
+    });
+    
     updateCurrentMatch({
       game: {
         ...matchContext.game,
-        balls: matchContext.game.balls?.map(ball =>
-          ball.id === ballId
-            ? { ...ball, deadOn: [...ball.deadOn, targetBallId] }
-            : ball
-        ) || []
+        balls: updatedBalls
       }
     });
   };
@@ -417,14 +435,18 @@ export default function CroquetGame() {
     // Block actions if game is finished
     if (matchContext.game.status === "finished") return;
     
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      deadOn: currentBall.deadOn.filter(id => id !== targetBallId)
+    });
+    
     updateCurrentMatch({
       game: {
         ...matchContext.game,
-        balls: matchContext.game.balls?.map(ball =>
-          ball.id === ballId
-            ? { ...ball, deadOn: ball.deadOn.filter(id => id !== targetBallId) }
-            : ball
-        ) || []
+        balls: updatedBalls
       }
     });
   };
@@ -444,11 +466,11 @@ export default function CroquetGame() {
     });
   };
 
-  // Ball-based turn logic with null checking
+  // Ball-based turn logic with optimized O(1) lookups
   const currentBallId = matchContext?.game?.turnOrder?.[matchContext.game.currentBallIndex];
-  const currentBall = currentBallId ? matchContext.game.balls?.find(ball => ball.id === currentBallId) : undefined;
-  const currentBallPlayer = currentBall && matchContext.game.players ? matchContext.game.players.find(player => player.ballIds.includes(currentBall.id)) : undefined;
-  const selectedPlayer = selectedPlayerId && matchContext.game.players ? matchContext.game.players.find(p => p.id === selectedPlayerId) : null;
+  const currentBall = currentBallId ? ballsById[currentBallId] : undefined;
+  const currentBallPlayer = currentBall ? playerByBallId[currentBall.id] : undefined;
+  const selectedPlayer = selectedPlayerId ? playersById[selectedPlayerId] : null;
 
   // Safety check to prevent errors when match is deleted or invalid
   if (!matchContext || !matchContext.game) {

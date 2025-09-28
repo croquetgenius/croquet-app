@@ -28,6 +28,7 @@ export interface NormalizedMatchData {
   matchesById: Record<string, Match>;
   playersById: Record<string, Player>;
   ballsById: Record<string, Ball>;
+  playerByBallId: Record<string, Player>;
   currentMatch: Match;
 }
 
@@ -127,6 +128,17 @@ export function useCroquetData(): NormalizedMatchData & CroquetMutations {
     return map;
   }, [currentMatch.game.balls]);
 
+  // Additional optimized selectors for O(1) lookups
+  const playerByBallId = useMemo(() => {
+    const map: Record<string, Player> = {};
+    currentMatch.game.players?.forEach(player => {
+      player.ballIds.forEach(ballId => {
+        map[ballId] = player;
+      });
+    });
+    return map;
+  }, [currentMatch.game.players]);
+
   // Mutations for match operations with scoped invalidation
   const createMatchMutation = useMutation({
     mutationFn: async (matchData: CreateMatchRequest) => {
@@ -182,6 +194,7 @@ export function useCroquetData(): NormalizedMatchData & CroquetMutations {
     matchesById,
     playersById,
     ballsById,
+    playerByBallId,
     currentMatch,
     
     // Mutations
