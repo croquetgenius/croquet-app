@@ -233,7 +233,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Match history operations - returns only completed games
-  async getUserMatches(userId: string): Promise<DbMatch[]> {
+  async getUserMatches(userId: string): Promise<Match[]> {
     // Get completed matches where user is owner or participant
     const ownedMatches = await db
       .select()
@@ -260,11 +260,14 @@ export class DatabaseStorage implements IStorage {
       index === self.findIndex(m => m.id === match.id)
     );
 
-    return uniqueMatches.sort((a, b) => {
+    const sortedMatches = uniqueMatches.sort((a, b) => {
       const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return bTime - aTime;
     });
+
+    // Transform the database matches to frontend format
+    return sortedMatches.map(this.dbMatchToMatch.bind(this));
   }
 
   async createMatchParticipants(matchId: string, participants: MatchParticipantInsert[]): Promise<MatchParticipant[]> {

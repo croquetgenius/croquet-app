@@ -976,8 +976,7 @@ export default function CroquetGame() {
                         // Defensive checks for match structure
                         const gameState = match.game || {};
                         
-                        // Debug the data structure
-                        console.log('History match:', match.id, 'gameState:', gameState, 'players count:', gameState.players?.length);
+                        // Defensive checks completed - data transformation fixed in backend
                         const players = gameState.players || [];
                         const balls = gameState.balls || [];
                         
@@ -1014,7 +1013,7 @@ export default function CroquetGame() {
                                   <span className="font-medium">Players:</span>
                                   <div className="flex gap-1">
                                     {players.map((player, index) => {
-                                      const playerBalls = balls.filter(ball => player.ballIds.includes(ball.id));
+                                      const playerBalls = balls.filter(ball => player.ballIds?.includes(ball.id));
                                       const primaryBall = playerBalls[0];
                                       return (
                                         <span 
