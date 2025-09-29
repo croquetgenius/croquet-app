@@ -180,7 +180,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/matches", async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || null; // Optional - can be null for anonymous users
-      const { mode, playerNames, teamNames, teamColorPreference, fieldType = "9-wicket", isShared = false, spectatorCount = 0 } = req.body;
+      const { mode, playerNames, teamNames, teamColorPreference, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
       if (!mode || !Array.isArray(playerNames)) {
@@ -194,25 +194,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Validate field type if provided
-      if (fieldType && !["9-wicket", "6-wicket"].includes(fieldType)) {
-        return res.status(400).json({ 
-          message: `Invalid fieldType. Must be one of: 9-wicket, 6-wicket` 
-        });
-      }
-      
       let game;
       if (mode === "singles") {
         if (playerNames.length !== 2) {
           return res.status(400).json({ message: "Singles mode requires exactly 2 player names" });
         }
-        game = storage.createSinglesGame([playerNames[0], playerNames[1]], teamColorPreference, fieldType);
+        game = storage.createSinglesGame([playerNames[0], playerNames[1]], teamColorPreference);
       } else if (mode === "doubles") {
         if (playerNames.length !== 4) {
           return res.status(400).json({ message: "Doubles mode requires exactly 4 player names" });
         }
         const finalTeamNames = teamNames && teamNames.length === 2 ? teamNames : ["Team A", "Team B"];
-        game = storage.createDoublesGame([playerNames[0], playerNames[1], playerNames[2], playerNames[3]], finalTeamNames, fieldType);
+        game = storage.createDoublesGame([playerNames[0], playerNames[1], playerNames[2], playerNames[3]], finalTeamNames);
       } else {
         return res.status(400).json({ message: "Invalid game mode. Must be 'singles' or 'doubles'" });
       }

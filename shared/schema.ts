@@ -129,23 +129,6 @@ const STANDARD_9_WICKET_LAYOUT = [
   { wicket: 10, x: 50, y: 10, type: "stake" as const }, // Turning stake (top) - 5 units above button 7
 ];
 
-// 6-wicket croquet layout (105 height x 84 width)
-// Center stake with 6 wickets: 4 at corners, 2 centered vertically
-const STANDARD_6_WICKET_LAYOUT = [
-  // Corner wickets - 21 units from each corner (25% horizontal, 20% vertical)
-  { wicket: 1, x: 25, y: 20, type: "wicket" as const }, // Bottom-left corner
-  { wicket: 2, x: 75, y: 20, type: "wicket" as const }, // Bottom-right corner  
-  { wicket: 3, x: 75, y: 80, type: "wicket" as const }, // Top-right corner
-  { wicket: 4, x: 25, y: 80, type: "wicket" as const }, // Top-left corner
-  
-  // Centered wickets - 31.5 units from top/bottom (30% and 70% from top)
-  { wicket: 5, x: 50, y: 30, type: "wicket" as const }, // Bottom center
-  { wicket: 6, x: 50, y: 70, type: "wicket" as const }, // Top center
-  
-  // Center stake
-  { wicket: 0, x: 50, y: 50, type: "stake" as const }, // Center stake
-];
-
 // Croquet Game Data Model
 
 // Ball entity - tracks individual ball progress through course
@@ -154,8 +137,8 @@ export const ballSchema = z.object({
   playerId: z.string(), // Which player controls this ball
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color"), // Ball color (hex code)
   colorName: z.string(), // Display name: "Blue", "Red", "Black", "Yellow"
-  wicket: z.number().min(1), // Current wicket position (1-6 or 1-9 depending on field type)
-  isFinished: z.boolean().default(false), // Has completed all wickets
+  wicket: z.number().min(1).max(9), // Current wicket position (1-9)
+  isFinished: z.boolean().default(false), // Has completed all 9 wickets
   deadOn: z.array(z.string()).default([]), // Array of ball IDs this ball is dead on
   // Optional precise positioning on field (percentage coordinates)
   x: z.number().min(0).max(100).optional(), // X position on field (0-100%)
@@ -182,14 +165,10 @@ export const playerSchema = z.object({
 // Game modes
 export const gameModeSchema = z.enum(["singles", "doubles"]);
 
-// Field types
-export const fieldTypeSchema = z.enum(["9-wicket", "6-wicket"]);
-
 // Base game schema without validation constraints
 const baseGameSchema = z.object({
   id: z.string(),
   mode: gameModeSchema, // "singles" or "doubles"
-  fieldType: fieldTypeSchema.default("9-wicket"), // "9-wicket" or "6-wicket"
   players: z.array(playerSchema),
   balls: z.array(ballSchema),
   teams: z.array(teamSchema).optional(), // Only used in doubles mode
@@ -557,8 +536,8 @@ export const insertPlayerSchema = playerSchema.omit({ id: true });
 export const insertGameSchema = baseGameSchema.omit({ id: true, createdAt: true });
 export const insertMatchSchema = matchSchema.omit({ id: true });
 
-// Export the layout constants for use in components
-export { STANDARD_9_WICKET_LAYOUT, STANDARD_6_WICKET_LAYOUT };
+// Export the layout constant for use in components
+export { STANDARD_9_WICKET_LAYOUT };
 
 // Traditional croquet ball colors and their hex values
 export const CROQUET_BALL_COLORS = {
