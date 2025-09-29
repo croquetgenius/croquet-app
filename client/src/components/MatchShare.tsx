@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Copy, QrCode, Users, Link, Check } from "lucide-react";
+import QRCode from "qrcode";
 
 interface MatchShareProps {
   isOpen: boolean;
@@ -23,6 +24,8 @@ export default function MatchShare({
   onDisableSharing
 }: MatchShareProps) {
   const [copied, setCopied] = useState(false);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+  const [qrCodeError, setQrCodeError] = useState<string | null>(null);
   
   const shareUrl = shareCode ? `${window.location.origin}/spectate/${shareCode}` : "";
 
@@ -48,6 +51,32 @@ export default function MatchShare({
       console.log("Sharing disabled");
     }
   };
+
+  // Generate QR code when share URL is available
+  useEffect(() => {
+    if (shareUrl) {
+      QRCode.toDataURL(shareUrl, {
+        width: 200,
+        margin: 1,
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF'
+        }
+      })
+      .then((dataUrl) => {
+        setQrCodeDataUrl(dataUrl);
+        setQrCodeError(null);
+      })
+      .catch((error) => {
+        console.error('Failed to generate QR code:', error);
+        setQrCodeError('Failed to generate QR code');
+        setQrCodeDataUrl(null);
+      });
+    } else {
+      setQrCodeDataUrl(null);
+      setQrCodeError(null);
+    }
+  }, [shareUrl]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -125,13 +154,36 @@ export default function MatchShare({
                 </Badge>
               </div>
 
-              {/* QR Code placeholder */}
-              <div className="flex items-center justify-center p-8 border-2 border-dashed border-muted rounded-lg">
+              {/* QR Code */}
+              <div className="flex items-center justify-center p-4 border rounded-lg bg-card">
                 <div className="text-center space-y-2">
-                  <QrCode className="w-12 h-12 mx-auto text-muted-foreground" />
-                  <div className="text-sm text-muted-foreground">
-                    QR Code for mobile sharing
-                  </div>
+                  {qrCodeDataUrl ? (
+                    <>
+                      <img 
+                        src={qrCodeDataUrl} 
+                        alt="QR Code for match sharing"
+                        className="mx-auto"
+                        data-testid="qr-code-image"
+                      />
+                      <div className="text-sm text-muted-foreground">
+                        Scan to view match on mobile
+                      </div>
+                    </>
+                  ) : qrCodeError ? (
+                    <>
+                      <QrCode className="w-12 h-12 mx-auto text-destructive" />
+                      <div className="text-sm text-destructive">
+                        {qrCodeError}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <QrCode className="w-12 h-12 mx-auto text-muted-foreground" />
+                      <div className="text-sm text-muted-foreground">
+                        Generating QR code...
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
