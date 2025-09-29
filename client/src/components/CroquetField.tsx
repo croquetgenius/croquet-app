@@ -113,14 +113,10 @@ function CroquetField({
 
   // Calculate dynamic ball radius based on field width and actual ball size (16px diameter)
   const getDynamicBallRadius = useCallback(() => {
-    if (!transformRef.current) return 2; // Fallback to fixed radius
-    
-    const fieldWidth = transformRef.current.clientWidth;
-    const ballDiameter = 16; // Ball diameter from w-4 h-4 classes
-    const ballRadius = ballDiameter / 2; // Convert diameter to radius
-    const radiusPercentage = (ballRadius / fieldWidth) * 100;
-    
-    return radiusPercentage;
+    // Use a fixed percentage that scales consistently across all screen sizes
+    // This represents the visual ball radius as a percentage of field width
+    // Tuned to make balls appear touching when snapped together
+    return 1.8; // 1.8% of field width - works consistently across all screen sizes
   }, []);
 
   // Check for collision between two balls
