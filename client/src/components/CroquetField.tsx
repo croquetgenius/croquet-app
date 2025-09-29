@@ -52,6 +52,19 @@ function CroquetField({
   // Ball selection state for positioning
   const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
 
+  // Mobile-responsive initial scaling
+  useEffect(() => {
+    const isMobile = window.innerWidth <= 768; // Mobile breakpoint
+    if (isMobile) {
+      // Set initial scale to fit the out-of-bounds area (25%-75% width) properly on mobile
+      setTransform({
+        scale: 0.8, // Slightly zoomed out to show full playing area
+        translateX: 0,
+        translateY: 0
+      });
+    }
+  }, []);
+
   const handleBallWicketClick = useCallback((ballId: string, wicketNumber: number) => {
     if (isInteractive && onBallWicketClick) {
       onBallWicketClick(ballId, wicketNumber);
@@ -266,7 +279,7 @@ function CroquetField({
   }, [isDragging, lastTouch]);
 
   return (
-    <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
+    <div className="relative w-full aspect-[2/3] max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
       {/* Zoom Controls */}
       <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
@@ -377,20 +390,11 @@ function CroquetField({
           >
             {/* Wicket or stake */}
             {item.type === "wicket" ? (
-              <button
-                className={`
-                  w-10 h-8 flex items-center justify-center
-                  ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
-                  transition-transform
-                `}
-                onClick={() => {
-                  // For now, advance the current ball if one is selected
-                  if (currentBallId) {
-                    handleBallWicketClick(currentBallId, item.wicket);
-                  }
-                }}
-                disabled={!isInteractive || !currentBallId}
+              <div
+                className="w-10 h-8 flex items-center justify-center"
                 data-testid={`wicket-${item.wicket}`}
+                role="img"
+                aria-label={`Wicket ${item.wicket}`}
               >
                 <svg 
                   width="32" 
@@ -420,7 +424,7 @@ function CroquetField({
                     strokeLinecap="round"
                   />
                 </svg>
-              </button>
+              </div>
             ) : (
               <div
                 className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
