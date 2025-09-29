@@ -320,10 +320,16 @@ function CroquetField({
         </div>
       )}
       
-      {/* Zoomable field container */}
+      {/* Zoomable field container - matching red out-of-bounds boundaries */}
       <div
         ref={fieldRef}
-        className="relative w-full h-full touch-none select-none"
+        className="absolute touch-none select-none"
+        style={{
+          left: '25%',
+          top: '0%',
+          width: '50%',
+          height: '100%'
+        }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
