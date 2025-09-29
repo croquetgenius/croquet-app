@@ -101,14 +101,25 @@ function CroquetField({
     }
   }, [isInteractive, selectedBallId]);
 
+  // Calculate dynamic ball radius based on field width and actual ball size (16px)
+  const getDynamicBallRadius = useCallback(() => {
+    if (!transformRef.current) return 2; // Fallback to fixed radius
+    
+    const fieldWidth = transformRef.current.clientWidth;
+    const ballPixelSize = 16; // Ball size from w-4 h-4 classes
+    const radiusPercentage = (ballPixelSize / fieldWidth) * 100;
+    
+    return radiusPercentage;
+  }, []);
+
   // Check for collision between two balls
   const checkCollision = useCallback((x1: number, y1: number, x2: number, y2: number) => {
     const dx = x1 - x2;
     const dy = y1 - y2;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    const ballRadius = 2; // Ball radius in percentage units
+    const ballRadius = getDynamicBallRadius();
     return distance < ballRadius * 1.1; // Collision only when balls are almost directly on top of each other
-  }, []);
+  }, [getDynamicBallRadius]);
 
   // Calculate snapped position for ball collision
   const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
