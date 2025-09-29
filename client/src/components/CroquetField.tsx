@@ -96,8 +96,10 @@ function CroquetField({
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
 
-    // Ensure position is within bounds
-    const boundedX = Math.max(0, Math.min(100, x));
+    // Map coordinates to constrain placement within red boundary area (25%-75% horizontally)
+    // Horizontal: Map full click area (0-100%) to red boundary area (25%-75%)
+    const boundedX = 25 + (Math.max(0, Math.min(100, x)) / 100) * 50;
+    // Vertical: Keep full range (0-100%)
     const boundedY = Math.max(0, Math.min(100, y));
 
     onBallPositionUpdate(selectedBallId, boundedX, boundedY);
