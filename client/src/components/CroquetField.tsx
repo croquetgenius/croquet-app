@@ -90,6 +90,9 @@ function CroquetField({
     );
   }, [balls]);
 
+  // State for collision animation
+  const [collisionAnimation, setCollisionAnimation] = useState<{ballIds: [string, string], x: number, y: number} | null>(null);
+
   // Ball selection for positioning
   const handleBallSelect = useCallback((ballId: string) => {
     if (isInteractive) {
@@ -97,6 +100,31 @@ function CroquetField({
       console.log(`Selected ball ${ballId} for positioning`);
     }
   }, [isInteractive, selectedBallId]);
+
+  // Check for collision between two balls
+  const checkCollision = useCallback((x1: number, y1: number, x2: number, y2: number) => {
+    const dx = x1 - x2;
+    const dy = y1 - y2;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    const ballRadius = 2; // Ball radius in percentage units
+    return distance < ballRadius * 2; // Collision if balls would overlap
+  }, []);
+
+  // Calculate snapped position for ball collision
+  const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
+    const dx = placedX - targetX;
+    const ballRadius = 2; // Ball radius in percentage units
+    const snapDistance = ballRadius * 2.2; // Slightly more than touching
+    
+    // Determine if ball should snap to left or right based on placement direction
+    const snapToRight = dx > 0;
+    const snappedX = snapToRight ? targetX + snapDistance : targetX - snapDistance;
+    
+    // Keep snapped position within field bounds (25%-75%)
+    const boundedSnappedX = Math.max(25, Math.min(75, snappedX));
+    
+    return { x: boundedSnappedX, y: targetY };
+  }, []);
 
   // Field click for ball placement
   const handleFieldClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
@@ -116,12 +144,51 @@ function CroquetField({
     // Clamp horizontal position to red boundary area (25%-75%)
     const clampedX = Math.max(25, Math.min(75, boundedX));
 
-    onBallPositionUpdate(selectedBallId, clampedX, boundedY);
+    // Check for collisions with existing balls
+    const allPositionedBalls = getBallsWithCustomPositions().filter(ball => ball.id !== selectedBallId);
+    let finalX = clampedX;
+    let finalY = boundedY;
+    let collisionDetected = false;
+    let targetBall: any = null;
+
+    for (const existingBall of allPositionedBalls) {
+      if (existingBall.x !== undefined && existingBall.y !== undefined) {
+        if (checkCollision(clampedX, boundedY, existingBall.x, existingBall.y)) {
+          // Collision detected! Snap to side of existing ball
+          const snapPos = calculateSnapPosition(clampedX, boundedY, existingBall.x, existingBall.y);
+          finalX = snapPos.x;
+          finalY = snapPos.y;
+          collisionDetected = true;
+          targetBall = existingBall;
+          break; // Only handle collision with first ball found
+        }
+      }
+    }
+
+    // Update ball position
+    onBallPositionUpdate(selectedBallId, finalX, finalY);
+
+    // If collision detected, trigger explosion animation
+    if (collisionDetected && targetBall) {
+      setCollisionAnimation({
+        ballIds: [selectedBallId, targetBall.id],
+        x: (finalX + targetBall.x!) / 2, // Midpoint between balls
+        y: (finalY + targetBall.y!) / 2
+      });
+      
+      // Clear animation after duration
+      setTimeout(() => setCollisionAnimation(null), 600);
+    }
+
     setSelectedBallId(null); // Deselect after placement
     
     const ball = balls.find(b => b.id === selectedBallId);
-    console.log(`Placed ball ${ball?.colorName} at position (${clampedX.toFixed(1)}%, ${boundedY.toFixed(1)}%)`);
-  }, [isInteractive, selectedBallId, onBallPositionUpdate, balls]);
+    if (collisionDetected) {
+      console.log(`Ball collision! ${ball?.colorName} snapped to position (${finalX.toFixed(1)}%, ${finalY.toFixed(1)}%)`);
+    } else {
+      console.log(`Placed ball ${ball?.colorName} at position (${finalX.toFixed(1)}%, ${finalY.toFixed(1)}%)`);
+    }
+  }, [isInteractive, selectedBallId, onBallPositionUpdate, balls, getBallsWithCustomPositions, checkCollision, calculateSnapPosition]);
 
   // Zoom control functions
   const zoomIn = useCallback(() => {
@@ -544,6 +611,32 @@ function CroquetField({
           />
         );
       })}
+
+      {/* Collision explosion animation */}
+      {collisionAnimation && (
+        <div
+          className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-1/2 z-20"
+          style={{
+            left: `${collisionAnimation.x}%`,
+            top: `${collisionAnimation.y}%`,
+          }}
+        >
+          {/* Explosion rings */}
+          <div className="relative">
+            {/* Inner flash */}
+            <div className="absolute inset-0 w-8 h-8 -ml-4 -mt-4 bg-yellow-300 rounded-full animate-ping opacity-75" />
+            <div className="absolute inset-0 w-6 h-6 -ml-3 -mt-3 bg-white rounded-full animate-ping animation-delay-75 opacity-50" />
+            
+            {/* Outer ripple */}
+            <div className="absolute inset-0 w-12 h-12 -ml-6 -mt-6 border-2 border-orange-400 rounded-full animate-ping animation-delay-150 opacity-60" />
+            
+            {/* Sparkle effects */}
+            <div className="absolute inset-0 w-2 h-2 -ml-1 -mt-1 bg-yellow-400 rounded-full animate-bounce opacity-90" />
+            <div className="absolute inset-0 w-1 h-1 -ml-2 -mt-3 bg-orange-300 rounded-full animate-bounce animation-delay-100 opacity-80" />
+            <div className="absolute inset-0 w-1 h-1 ml-2 -mt-2 bg-yellow-500 rounded-full animate-bounce animation-delay-200 opacity-70" />
+          </div>
+        </div>
+      )}
       
           </div>
         </div>
