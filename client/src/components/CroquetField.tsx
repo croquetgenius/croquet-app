@@ -343,7 +343,11 @@ function CroquetField({
           width: '60%',
           height: '110%'
         }}
-      />
+      >
+        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+          FIELD BOUNDARY
+        </div>
+      </div>
       
       {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
       <div 
@@ -357,7 +361,11 @@ function CroquetField({
         title="Out of bounds area"
         role="img"
         aria-label="Out of bounds boundary"
-      />
+      >
+        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+          OUT OF BOUNDS
+        </div>
+      </div>
       
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
