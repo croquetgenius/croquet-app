@@ -140,6 +140,9 @@ export const ballSchema = z.object({
   wicket: z.number().min(1).max(9), // Current wicket position (1-9)
   isFinished: z.boolean().default(false), // Has completed all 9 wickets
   deadOn: z.array(z.string()).default([]), // Array of ball IDs this ball is dead on
+  // Optional precise positioning on field (percentage coordinates)
+  x: z.number().min(0).max(100).optional(), // X position on field (0-100%)
+  y: z.number().min(0).max(100).optional(), // Y position on field (0-100%)
 });
 
 // Team entity for doubles mode
