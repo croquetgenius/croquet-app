@@ -96,11 +96,16 @@ function CroquetField({
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
 
-    // Map coordinates to constrain placement within red boundary area (25%-75% horizontally)
-    // Horizontal: Map full click area (0-100%) to red boundary area (25%-75%)
-    const boundedX = 25 + (Math.max(0, Math.min(100, x)) / 100) * 50;
-    // Vertical: Keep full range (0-100%)
+    // Ensure position is within bounds
+    const boundedX = Math.max(0, Math.min(100, x));
     const boundedY = Math.max(0, Math.min(100, y));
+
+    // Check if click is within the red boundary area (25%-75% horizontally)
+    if (boundedX < 25 || boundedX > 75) {
+      // TODO: Add user feedback for out-of-bounds clicks
+      console.log(`Click outside boundary area: ${boundedX.toFixed(1)}% (must be between 25%-75%)`);
+      return; // Reject the placement
+    }
 
     onBallPositionUpdate(selectedBallId, boundedX, boundedY);
     setSelectedBallId(null); // Deselect after placement
