@@ -300,12 +300,18 @@ function CroquetField({
       
       {/* Zoom level indicator */}
       <div className="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-xs font-medium">
+        <div className="absolute -top-6 left-0 bg-purple-200/90 px-1 py-0.5 text-xs font-bold text-black rounded">
+          ZOOM INDICATOR
+        </div>
         {Math.round(transform.scale * 100)}%
       </div>
       
       {/* Ball selection indicator */}
       {selectedBallId && (
         <div className="absolute top-16 left-4 z-10 bg-blue-500/90 text-white px-2 py-1 rounded text-xs font-medium">
+          <div className="absolute -top-6 left-0 bg-green-200/90 px-1 py-0.5 text-xs font-bold text-black rounded">
+            BALL SELECTOR
+          </div>
           {(() => {
             const selectedBall = balls.find(b => b.id === selectedBallId);
             const player = players.find(p => p.ballIds.includes(selectedBallId));
@@ -325,6 +331,9 @@ function CroquetField({
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
       >
+        <div className="absolute top-2 right-2 bg-orange-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
+          ZOOM CONTAINER
+        </div>
         <div
           ref={transformRef}
           className="relative w-full h-full origin-center transition-transform duration-100"
@@ -333,7 +342,13 @@ function CroquetField({
           }}
           onClick={handleFieldClick}
         >
+          <div className="absolute top-2 right-2 bg-pink-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
+            TRANSFORM DIV
+          </div>
           <div className="relative w-full h-full bg-croquet-field/20 p-4">
+            <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-cyan-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
+              MAIN FIELD DIV
+            </div>
       {/* Field boundary - 5 units larger than out of bounds line */}
       <div 
         className="absolute border border-croquet-boundary/50 rounded-md"
