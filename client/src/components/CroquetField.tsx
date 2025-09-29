@@ -527,7 +527,6 @@ function CroquetField({
           </div> {/* Close transform div */}
         </div> {/* Close boundary wrapper */}
       </div> {/* Close zoom container */}
-    </div> {/* Close component */}
   );
 }
 
