@@ -100,18 +100,14 @@ function CroquetField({
     const boundedX = Math.max(0, Math.min(100, x));
     const boundedY = Math.max(0, Math.min(100, y));
 
-    // Check if click is within the red boundary area (25%-75% horizontally)
-    if (boundedX < 25 || boundedX > 75) {
-      // TODO: Add user feedback for out-of-bounds clicks
-      console.log(`Click outside boundary area: ${boundedX.toFixed(1)}% (must be between 25%-75%)`);
-      return; // Reject the placement
-    }
+    // Clamp horizontal position to red boundary area (25%-75%)
+    const clampedX = Math.max(25, Math.min(75, boundedX));
 
-    onBallPositionUpdate(selectedBallId, boundedX, boundedY);
+    onBallPositionUpdate(selectedBallId, clampedX, boundedY);
     setSelectedBallId(null); // Deselect after placement
     
     const ball = balls.find(b => b.id === selectedBallId);
-    console.log(`Placed ball ${ball?.colorName} at position (${boundedX.toFixed(1)}%, ${boundedY.toFixed(1)}%)`);
+    console.log(`Placed ball ${ball?.colorName} at position (${clampedX.toFixed(1)}%, ${boundedY.toFixed(1)}%)`);
   }, [isInteractive, selectedBallId, onBallPositionUpdate, balls]);
 
   // Zoom control functions
