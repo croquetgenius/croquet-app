@@ -339,9 +339,9 @@ function CroquetField({
         className="absolute border border-croquet-boundary/50 rounded-md"
         style={{
           left: '20%',
-          top: '0%',
+          top: '-5%',
           width: '60%',
-          height: '100%'
+          height: '110%'
         }}
       />
       
