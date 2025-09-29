@@ -150,7 +150,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
-        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Origin': req.headers.origin || 'http://localhost:5000',
         'Access-Control-Allow-Headers': 'Cache-Control'
       });
       
@@ -160,8 +161,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Send initial match state
       await broadcaster.sendInitialState(shareCode, res);
       
+      // Get viewer ID for unique spectator tracking (from query parameter or fallback)
+      const viewerId = req.query.viewerId as string || `anonymous-${Date.now()}-${Math.random()}`;
+      console.log(`SSE connection for share code ${shareCode}: viewerId = ${viewerId}`);
+      
       // Register this connection for future updates
-      broadcaster.addConnection(shareCode, res);
+      broadcaster.addConnection(shareCode, res, viewerId);
       
       // Update spectator count
       await broadcaster.updateSpectatorCount(shareCode);

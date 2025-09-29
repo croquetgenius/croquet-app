@@ -15,6 +15,16 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'reconnecting' | 'disconnected'>('connecting');
   const [sseError, setSseError] = useState<string | null>(null);
 
+  // Generate or retrieve unique viewer ID for spectator deduplication
+  const getViewerId = () => {
+    let viewerId = localStorage.getItem('spectator-viewer-id');
+    if (!viewerId) {
+      viewerId = `viewer-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      localStorage.setItem('spectator-viewer-id', viewerId);
+    }
+    return viewerId;
+  };
+
   // Initial fetch using React Query (for first render)
   const { data: match, isLoading, error } = useQuery({
     queryKey: ['/api/spectate', params.shareCode],
@@ -42,7 +52,8 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
         setConnectionStatus('connecting');
         setSseError(null);
         
-        eventSource = new EventSource(`/api/spectate/${params.shareCode}/stream`);
+        const viewerId = getViewerId();
+        eventSource = new EventSource(`/api/spectate/${params.shareCode}/stream?viewerId=${encodeURIComponent(viewerId)}`);
         
         eventSource.onopen = () => {
           console.log(`SSE connected to match ${params.shareCode}`);
