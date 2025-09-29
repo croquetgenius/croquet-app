@@ -354,9 +354,7 @@ function CroquetField({
             {item.type === "wicket" ? (
               <button
                 className={`
-                  w-8 h-8 rounded-full border-2 border-croquet-wicket
-                  flex items-center justify-center text-xs font-bold
-                  bg-white text-croquet-wicket
+                  w-10 h-8 flex items-center justify-center
                   ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
                   transition-transform
                 `}
@@ -369,7 +367,34 @@ function CroquetField({
                 disabled={!isInteractive || !currentBallId}
                 data-testid={`wicket-${item.wicket}`}
               >
-                {item.wicket}
+                <svg 
+                  width="32" 
+                  height="24" 
+                  viewBox="0 0 32 24" 
+                  className="drop-shadow-sm"
+                >
+                  {/* Wicket hoop - U-shaped metal frame */}
+                  <path
+                    d="M 6 20 L 6 8 Q 6 4 10 4 L 22 4 Q 26 4 26 8 L 26 20"
+                    stroke="#6b7280"
+                    strokeWidth="2.5"
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {/* Left post ground marker */}
+                  <circle cx="6" cy="20" r="1.5" fill="#4b5563" />
+                  {/* Right post ground marker */}
+                  <circle cx="26" cy="20" r="1.5" fill="#4b5563" />
+                  {/* Metal highlight on top */}
+                  <path
+                    d="M 8 6 Q 12 2 16 2 Q 20 2 24 6"
+                    stroke="#9ca3af"
+                    strokeWidth="1"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
             ) : (
               <div
