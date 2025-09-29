@@ -5,10 +5,11 @@ import { Match, GameMode, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
 import { useAuth } from './useAuth';
 
 // API request types
-interface CreateMatchRequest {
+export interface CreateMatchRequest {
   mode: GameMode;
   playerNames: string[];
   teamNames?: string[];
+  teamColorPreference?: string;
   fieldType?: "9-wicket" | "6-wicket";
   isShared?: boolean;
   spectatorCount?: number;
