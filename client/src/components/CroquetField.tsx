@@ -427,12 +427,54 @@ function CroquetField({
               </div>
             ) : (
               <div
-                className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
-                title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
+                className="w-4 h-10 flex items-center justify-center"
                 data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
                 role="img"
                 aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-              />
+              >
+                <svg 
+                  width="12" 
+                  height="36" 
+                  viewBox="0 0 12 36" 
+                  className="drop-shadow-sm"
+                >
+                  {/* Main wooden stake body */}
+                  <rect
+                    x="3"
+                    y="8"
+                    width="6"
+                    height="26"
+                    fill="#8B4513"
+                    stroke="#654321"
+                    strokeWidth="0.5"
+                    rx="1"
+                  />
+                  {/* Pointed top */}
+                  <path
+                    d="M 3 8 L 6 2 L 9 8 Z"
+                    fill="#A0522D"
+                    stroke="#654321"
+                    strokeWidth="0.5"
+                  />
+                  {/* Wood grain lines */}
+                  <line x1="4" y1="12" x2="8" y2="12" stroke="#654321" strokeWidth="0.3" opacity="0.6"/>
+                  <line x1="4" y1="18" x2="8" y2="18" stroke="#654321" strokeWidth="0.3" opacity="0.4"/>
+                  <line x1="4" y1="24" x2="8" y2="24" stroke="#654321" strokeWidth="0.3" opacity="0.6"/>
+                  <line x1="4" y1="30" x2="8" y2="30" stroke="#654321" strokeWidth="0.3" opacity="0.4"/>
+                  {/* Ground insertion line */}
+                  <rect
+                    x="2.5"
+                    y="33"
+                    width="7"
+                    height="2"
+                    fill="#4a5d2a"
+                    opacity="0.7"
+                    rx="0.5"
+                  />
+                  {/* Subtle highlight on wooden surface */}
+                  <line x1="4" y1="10" x2="4" y2="32" stroke="#D2B48C" strokeWidth="0.8" opacity="0.3"/>
+                </svg>
+              </div>
             )}
             
             {/* Balls at this wicket */}
