@@ -574,8 +574,6 @@ function CroquetField({
     // Don't handle field touch events if a ball is being dragged
     if (dragState?.isDragging) return;
     
-    e.preventDefault();
-    
     if (e.touches.length === 1) {
       // Single touch - start pan
       isPanningRef.current = true;
@@ -599,8 +597,6 @@ function CroquetField({
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
     // Don't handle field touch events if a ball is being dragged
     if (dragState?.isDragging) return;
-    
-    e.preventDefault();
     
     if (e.touches.length === 1 && isDragging && lastTouch) {
       // Single touch - pan (adjust for zoom level)
@@ -643,6 +639,35 @@ function CroquetField({
     setLastTouch(null);
     setLastPinchDistance(null);
   }, [commitTransform]);
+
+  // Add non-passive touch event listeners for proper preventDefault support
+  useEffect(() => {
+    const fieldElement = fieldRef.current;
+    if (!fieldElement) return;
+
+    const handleTouchStartNative = (e: TouchEvent) => {
+      // Don't prevent default if a ball is being dragged
+      if (dragState?.isDragging) return;
+      // Prevent scrolling/zooming during field manipulation
+      e.preventDefault();
+    };
+
+    const handleTouchMoveNative = (e: TouchEvent) => {
+      // Don't prevent default if a ball is being dragged
+      if (dragState?.isDragging) return;
+      // Prevent scrolling during panning/zooming
+      e.preventDefault();
+    };
+
+    // Add event listeners with passive: false to allow preventDefault
+    fieldElement.addEventListener('touchstart', handleTouchStartNative, { passive: false });
+    fieldElement.addEventListener('touchmove', handleTouchMoveNative, { passive: false });
+
+    return () => {
+      fieldElement.removeEventListener('touchstart', handleTouchStartNative);
+      fieldElement.removeEventListener('touchmove', handleTouchMoveNative);
+    };
+  }, [dragState?.isDragging]);
 
   // Mouse wheel zoom
   const handleWheel = useCallback((e: React.WheelEvent) => {
