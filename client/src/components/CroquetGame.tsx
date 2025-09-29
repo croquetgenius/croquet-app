@@ -812,7 +812,7 @@ export default function CroquetGame() {
               <CardHeader>
                 <CardTitle>9-Wicket Croquet Field</CardTitle>
               </CardHeader>
-              <CardContent className="p-0">
+              <CardContent>
                 <CroquetField
                   players={matchContext.game.players}
                   balls={matchContext.game.balls || []}
