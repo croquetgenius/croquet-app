@@ -124,8 +124,8 @@ function CroquetField({
   // Calculate snapped position for ball collision
   const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
     const dx = placedX - targetX;
-    const ballRadius = 2; // Ball radius in percentage units
-    const snapDistance = ballRadius * 1.8; // Actually touching
+    const ballRadius = getDynamicBallRadius();
+    const snapDistance = ballRadius * 2.0; // Balls touching: center-to-center distance = 2 * radius
     
     // Determine if ball should snap to left or right based on placement direction
     const snapToRight = dx > 0;
@@ -135,7 +135,7 @@ function CroquetField({
     const boundedSnappedX = Math.max(25, Math.min(75, snappedX));
     
     return { x: boundedSnappedX, y: targetY };
-  }, []);
+  }, [getDynamicBallRadius]);
 
   // Field click for ball placement
   const handleFieldClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
