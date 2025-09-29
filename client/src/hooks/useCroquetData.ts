@@ -9,6 +9,7 @@ interface CreateMatchRequest {
   mode: GameMode;
   playerNames: string[];
   teamNames?: string[];
+  fieldType?: "9-wicket" | "6-wicket";
   isShared?: boolean;
   spectatorCount?: number;
 }
@@ -52,6 +53,7 @@ export function useCroquetData(): NormalizedMatchData & CroquetMutations {
     game: {
       id: "default-game", 
       mode: "singles",
+      fieldType: "9-wicket",
       players: [],
       balls: [],
       turnOrder: [],
