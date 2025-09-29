@@ -216,6 +216,7 @@ function CroquetField({
   // Mouse wheel zoom
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     const scaleChange = e.deltaY > 0 ? 0.9 : 1.1;
     
     setTransform(prev => ({
