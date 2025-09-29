@@ -47,25 +47,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/matches/:id/result', isAuthenticated, async (req: any, res) => {
+  app.post('/api/matches/:id/result', async (req: any, res) => {
     try {
       const matchId = req.params.id;
-      const userId = req.user.claims.sub;
       
       // Verify the match exists
       const match = await storage.getMatch(matchId);
       if (!match) {
         return res.status(404).json({ message: "Match not found" });
-      }
-
-      // Check if user has permission (owns the match or participated in it)
-      const userMatches = await storage.getUserMatches(userId);
-      const hasPermission = userMatches.some(m => m.id === matchId);
-      
-      if (!hasPermission) {
-        return res.status(403).json({ 
-          message: "Forbidden: You can only record results for matches you own or participated in" 
-        });
       }
 
       // Check if result already exists
@@ -118,9 +107,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/matches", isAuthenticated, async (req: any, res) => {
+  app.post("/api/matches", async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub; // Now guaranteed to exist due to isAuthenticated middleware
+      const userId = req.user?.claims?.sub || null; // Optional - can be null for anonymous users
       const { mode, playerNames, teamNames, teamColorPreference, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
