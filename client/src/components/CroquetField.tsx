@@ -336,8 +336,12 @@ function CroquetField({
         </div>
         <div
           ref={transformRef}
-          className="relative w-full h-full origin-center transition-transform duration-100"
+          className="absolute origin-center transition-transform duration-100"
           style={{
+            left: '20%',
+            top: '-5%',
+            width: '60%',
+            height: '110%',
             transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
           }}
           onClick={handleFieldClick}
