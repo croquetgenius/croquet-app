@@ -180,11 +180,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/matches", async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || null; // Optional - can be null for anonymous users
-      const { mode, playerNames, teamNames, teamColorPreference, isShared = false, spectatorCount = 0 } = req.body;
+      const { mode, fieldType = "9-wicket", playerNames, teamNames, teamColorPreference, isShared = false, spectatorCount = 0 } = req.body;
       
       // Validate request based on game mode
       if (!mode || !Array.isArray(playerNames)) {
         return res.status(400).json({ message: "mode and playerNames are required" });
+      }
+      
+      // Validate field type
+      if (fieldType !== "9-wicket" && fieldType !== "6-wicket") {
+        return res.status(400).json({ 
+          message: `Invalid fieldType. Must be '9-wicket' or '6-wicket'` 
+        });
       }
       
       // Validate team color preference if provided
@@ -199,13 +206,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (playerNames.length !== 2) {
           return res.status(400).json({ message: "Singles mode requires exactly 2 player names" });
         }
-        game = storage.createSinglesGame([playerNames[0], playerNames[1]], teamColorPreference);
+        game = storage.createSinglesGame([playerNames[0], playerNames[1]], teamColorPreference, fieldType);
       } else if (mode === "doubles") {
         if (playerNames.length !== 4) {
           return res.status(400).json({ message: "Doubles mode requires exactly 4 player names" });
         }
         const finalTeamNames = teamNames && teamNames.length === 2 ? teamNames : ["Team A", "Team B"];
-        game = storage.createDoublesGame([playerNames[0], playerNames[1], playerNames[2], playerNames[3]], finalTeamNames);
+        game = storage.createDoublesGame([playerNames[0], playerNames[1], playerNames[2], playerNames[3]], finalTeamNames, fieldType);
       } else {
         return res.status(400).json({ message: "Invalid game mode. Must be 'singles' or 'doubles'" });
       }

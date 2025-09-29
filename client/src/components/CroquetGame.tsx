@@ -7,13 +7,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus, Crown } from "lucide-react";
-import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch, TEAM_COLOR_PREFERENCES, type TeamColorPreference, CROQUET_BALL_COLORS } from "@shared/schema";
+import { Ball, Team, Player, Game, Match, User, GameMode, FieldType, STANDARD_9_WICKET_LAYOUT, FIELD_CONFIGS, type DbMatch, type InsertMatch, TEAM_COLOR_PREFERENCES, type TeamColorPreference, CROQUET_BALL_COLORS } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 
 // API request types
 interface CreateMatchRequest {
   mode: GameMode;
+  fieldType: FieldType;
   playerNames: string[];
   teamNames?: string[];
   teamColorPreference?: TeamColorPreference;
@@ -76,6 +77,7 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   
   // New match setup state
   const [gameMode, setGameMode] = useState<GameMode>("singles");
+  const [fieldType, setFieldType] = useState<FieldType>("9-wicket");
   const [singlesPlayers, setSinglesPlayers] = useState<[string, string]>(["", ""]);
   const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
@@ -162,6 +164,7 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   // Function to reset new match dialog
   const resetNewMatchDialog = () => {
     setGameMode("singles");
+    setFieldType("9-wicket");
     setSinglesPlayers(["", ""]);
     setDoublesPlayers(["", "", "", ""]);
     setTeamNames(["Team A", "Team B"]);
@@ -185,6 +188,7 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
           isShared: false,
           spectatorCount: 0,
           mode: gameMode,
+          fieldType,
           playerNames: [player1.trim(), player2.trim()],
           teamColorPreference
         };
@@ -204,6 +208,7 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
           isShared: false,
           spectatorCount: 0,
           mode: gameMode,
+          fieldType,
           playerNames: [player1.trim(), player2.trim(), player3.trim(), player4.trim()],
           teamNames: [teamNames[0].trim(), teamNames[1].trim()]
         };
@@ -821,7 +826,9 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
           <TabsContent value="field" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>9-Wicket Croquet Field</CardTitle>
+                <CardTitle>
+                  {matchContext.game.fieldType === "6-wicket" ? "6-Wicket" : "9-Wicket"} Croquet Field
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <CroquetField
@@ -830,6 +837,7 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
                   gameMode={matchContext.game.mode}
                   currentBallId={currentBallId}
                   wicketLayout={matchContext.game.wicketLayout}
+                  fieldDimensions={matchContext.game.fieldDimensions}
                   onBallWicketClick={(ballId: string, wicketNumber: number) => {
                     if (currentBall && matchContext.game.status === "playing" && wicketNumber > currentBall.wicket) {
                       setBallWicket(ballId, wicketNumber);
@@ -1149,6 +1157,26 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
                   {gameMode === "singles" 
                     ? "Traditional singles play with two players, each controlling two balls (Blue/Red and Black/Yellow)"
                     : "Team play with four players in two teams, each player controlling one ball"
+                  }
+                </div>
+              </div>
+
+              {/* Field Type Selection */}
+              <div className="space-y-3">
+                <div className="text-sm font-medium">Field Layout</div>
+                <Select value={fieldType} onValueChange={(value: FieldType) => setFieldType(value)}>
+                  <SelectTrigger data-testid="select-field-type">
+                    <SelectValue placeholder="Select field layout" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="9-wicket">9-Wicket (Double Diamond)</SelectItem>
+                    <SelectItem value="6-wicket">6-Wicket (Rectangular)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="text-xs text-muted-foreground">
+                  {fieldType === "9-wicket" 
+                    ? "Standard USCA 9-wicket layout with double diamond pattern"
+                    : "6-wicket layout on 84×105 ft field with center stake"
                   }
                 </div>
               </div>

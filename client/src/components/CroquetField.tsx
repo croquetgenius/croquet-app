@@ -1,5 +1,5 @@
 import { memo, useCallback, useState, useRef, useEffect } from "react";
-import { Ball, Player, GameMode } from "@shared/schema";
+import { Ball, Player, GameMode, type FieldDimensions } from "@shared/schema";
 import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -15,6 +15,7 @@ interface CroquetFieldProps {
   players: Player[]; // Player info for reference
   gameMode: GameMode;
   wicketLayout: WicketPosition[];
+  fieldDimensions?: FieldDimensions; // Field dimensions for aspect ratio
   onBallWicketClick?: (ballId: string, wicketNumber: number) => void;
   onBallPositionUpdate?: (ballId: string, x: number, y: number) => void; // New: for precise positioning
   currentBallId?: string; // Which ball is currently active
@@ -31,7 +32,8 @@ function CroquetField({
   balls, 
   players,
   gameMode,
-  wicketLayout, 
+  wicketLayout,
+  fieldDimensions,
   onBallWicketClick, 
   onBallPositionUpdate,
   currentBallId,
@@ -785,8 +787,16 @@ function CroquetField({
     }
   }, [dragState?.isDragging, handleBallTouchMove, handleBallTouchEnd]);
 
+  // Calculate aspect ratio based on field dimensions
+  const aspectRatio = fieldDimensions 
+    ? `${fieldDimensions.width}/${fieldDimensions.height}`
+    : "2/3";
+  
   return (
-    <div className="relative w-full aspect-[2/3] max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
+    <div 
+      className="relative w-full max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden"
+      style={{ aspectRatio }}
+    >
       {/* Zoom Controls */}
       <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
