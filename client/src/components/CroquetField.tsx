@@ -345,7 +345,7 @@ function CroquetField({
           }}
           onClick={handleFieldClick}
         >
-          <div className="relative w-full h-full bg-croquet-field/20 p-4">
+          <div className="relative w-full h-full p-4">
             <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-cyan-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
               MAIN FIELD DIV
             </div>
