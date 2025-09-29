@@ -334,24 +334,14 @@ function CroquetField({
         <div className="absolute top-2 right-2 bg-orange-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
           ZOOM CONTAINER
         </div>
-        {/* Boundary wrapper - positions transform content within field boundary */}
-        <div 
-          className="absolute"
+        <div
+          ref={transformRef}
+          className="relative w-full h-full origin-center transition-transform duration-100"
           style={{
-            left: '20%',
-            top: '-5%',
-            width: '60%',
-            height: '110%'
+            transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
           }}
+          onClick={handleFieldClick}
         >
-          <div
-            ref={transformRef}
-            className="relative w-full h-full origin-center transition-transform duration-100"
-            style={{
-              transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
-            }}
-            onClick={handleFieldClick}
-          >
           <div className="absolute top-2 right-2 bg-pink-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
             TRANSFORM DIV
           </div>
@@ -359,50 +349,58 @@ function CroquetField({
             <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-cyan-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
               MAIN FIELD DIV
             </div>
-            {/* Field boundary visual border */}
-            <div className="absolute inset-0 border border-croquet-boundary/50 rounded-md pointer-events-none">
-              <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
-                BOUNDARY WRAPPER
-              </div>
+      {/* Field boundary - 5 units larger than out of bounds line */}
+      <div 
+        className="absolute border border-croquet-boundary/50 rounded-md"
+        style={{
+          left: '20%',
+          top: '-5%',
+          width: '60%',
+          height: '110%'
+        }}
+      >
+        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+          FIELD BOUNDARY
+        </div>
+      </div>
+      
+      {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
+      <div 
+        className="absolute border-2 border-red-500/80 rounded-sm"
+        style={{
+          left: '25%',
+          top: '0%', 
+          width: '50%',
+          height: '100%',
+        }}
+        title="Out of bounds area"
+        role="img"
+        aria-label="Out of bounds boundary"
+      >
+        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+          OUT OF BOUNDS
+        </div>
+      </div>
+      
+      {/* Wickets and Stakes */}
+      {wicketLayout.map((item) => {
+        const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
+        
+        return (
+          <div
+            key={`${item.type}-${item.wicket}`}
+            className="absolute transform -translate-x-1/2 -translate-y-1/2"
+            style={{
+              left: `${item.x}%`,
+              top: `${item.y}%`,
+            }}
+          >
+            <div className="absolute -top-8 -left-4 bg-yellow-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-10">
+              {item.type === "wicket" ? `W${item.wicket}` : `STAKE${item.wicket}`}
             </div>
-            
-            {/* Out of bounds line - positioned relative to boundary wrapper */}
-            <div 
-              className="absolute border-2 border-red-500/80 rounded-sm pointer-events-none"
-              style={{
-                left: '8.33%',  /* (25% - 20%) / 60% * 100% */
-                top: '4.55%',   /* (0% - (-5%)) / 110% * 100% */
-                width: '83.33%', /* 50% / 60% * 100% */
-                height: '90.91%', /* 100% / 110% * 100% */
-              }}
-              title="Out of bounds area"
-              role="img"
-              aria-label="Out of bounds boundary"
-            >
-              <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
-                OUT OF BOUNDS
-              </div>
-            </div>
-            
-            {/* Wickets and Stakes */}
-            {wicketLayout.map((item) => {
-              const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
-              
-              return (
-                <div
-                  key={`${item.type}-${item.wicket}`}
-                  className="absolute transform -translate-x-1/2 -translate-y-1/2"
-                  style={{
-                    left: `${item.x}%`,
-                    top: `${item.y}%`,
-                  }}
-                >
-                  <div className="absolute -top-8 -left-4 bg-yellow-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-10">
-                    {item.type === "wicket" ? `W${item.wicket}` : `STAKE${item.wicket}`}
-                  </div>
-                  {/* Wicket or stake */}
-                  {item.type === "wicket" ? (
-                    <button
+            {/* Wicket or stake */}
+            {item.type === "wicket" ? (
+              <button
                 className={`
                   w-10 h-8 flex items-center justify-center
                   ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
@@ -444,55 +442,20 @@ function CroquetField({
                     fill="none"
                     strokeLinecap="round"
                   />
-                      </svg>
-                    </button>
-                  ) : (
-                    <div
-                      className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
-                      title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-                      data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
-                      role="img"
-                      aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-                    />
-                  )}
-                  
-                  {/* Balls at this wicket */}
-                  {ballsAtWicket.map((ball, index) => {
-                    const player = players.find(p => p.ballIds.includes(ball.id));
-                    const isCurrentBall = ball.id === currentBallId;
-                    const isSelectedBall = ball.id === selectedBallId;
-                    
-                    return (
-                      <button
-                        key={ball.id}
-                        className={`
-                          absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
-                          transition-all duration-200
-                          ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
-                          ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
-                          ${isInteractive ? 'hover:scale-110' : ''}
-                        `}
-                        style={{
-                          backgroundColor: ball.color,
-                          left: `${-8 + index * 10}px`,
-                          top: `${-20 - index * 8}px`,
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation(); // Prevent field click
-                          handleBallSelect(ball.id);
-                        }}
-                        disabled={!isInteractive}
-                        title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
-                        data-testid={`ball-marker-${ball.id}`}
-                      />
-                    );
-                  })}
-                </div>
-              );
-            })}
+                </svg>
+              </button>
+            ) : (
+              <div
+                className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
+                title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
+                data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
+                role="img"
+                aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
+              />
+            )}
             
-            {/* Balls with custom positions */}
-            {getBallsWithCustomPositions().map((ball) => {
+            {/* Balls at this wicket */}
+            {ballsAtWicket.map((ball, index) => {
               const player = players.find(p => p.ballIds.includes(ball.id));
               const isCurrentBall = ball.id === currentBallId;
               const isSelectedBall = ball.id === selectedBallId;
@@ -502,32 +465,66 @@ function CroquetField({
                   key={ball.id}
                   className={`
                     absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
-                    transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2
+                    transition-all duration-200
                     ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
                     ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
                     ${isInteractive ? 'hover:scale-110' : ''}
                   `}
                   style={{
                     backgroundColor: ball.color,
-                    left: `${ball.x}%`,
-                    top: `${ball.y}%`,
+                    left: `${-8 + index * 10}px`,
+                    top: `${-20 - index * 8}px`,
                   }}
                   onClick={(e) => {
                     e.stopPropagation(); // Prevent field click
                     handleBallSelect(ball.id);
                   }}
                   disabled={!isInteractive}
-                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
-                  data-testid={`ball-positioned-${ball.id}`}
+                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
+                  data-testid={`ball-marker-${ball.id}`}
                 />
               );
             })}
-            
-          </div> {/* Close main field div */}
-          </div> {/* Close transform div */}
-        </div> {/* Close boundary wrapper */}
-      </div> {/* Close zoom container */}
-    </div> {/* Close root component div */}
+          </div>
+        );
+      })}
+      
+      {/* Balls with custom positions */}
+      {getBallsWithCustomPositions().map((ball) => {
+        const player = players.find(p => p.ballIds.includes(ball.id));
+        const isCurrentBall = ball.id === currentBallId;
+        const isSelectedBall = ball.id === selectedBallId;
+        
+        return (
+          <button
+            key={ball.id}
+            className={`
+              absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
+              transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2
+              ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
+              ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+              ${isInteractive ? 'hover:scale-110' : ''}
+            `}
+            style={{
+              backgroundColor: ball.color,
+              left: `${ball.x}%`,
+              top: `${ball.y}%`,
+            }}
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent field click
+              handleBallSelect(ball.id);
+            }}
+            disabled={!isInteractive}
+            title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
+            data-testid={`ball-positioned-${ball.id}`}
+          />
+        );
+      })}
+      
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
