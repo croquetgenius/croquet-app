@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Minus, Users, Map, Settings, Share2, Trash2, FileText, LogOut, History, Calendar, Moon, Sun, UserPlus, Crown } from "lucide-react";
-import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch, TEAM_COLOR_PREFERENCES, type TeamColorPreference } from "@shared/schema";
+import { Ball, Team, Player, Game, Match, User, GameMode, STANDARD_9_WICKET_LAYOUT, type DbMatch, type InsertMatch, TEAM_COLOR_PREFERENCES, type TeamColorPreference, CROQUET_BALL_COLORS } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -1139,19 +1139,133 @@ export default function CroquetGame() {
                   {/* Team Color Selection */}
                   <div className="space-y-2">
                     <div className="text-sm font-medium">Team Colors</div>
-                    <Select value={teamColorPreference} onValueChange={(value: TeamColorPreference) => setTeamColorPreference(value)} data-testid="select-team-colors">
-                      <SelectTrigger>
-                        <SelectValue placeholder="Choose team colors" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={TEAM_COLOR_PREFERENCES.STANDARD} data-testid="team-color-standard">
-                          {singlesPlayers[0] || "Player 1"}: Blue & Black, {singlesPlayers[1] || "Player 2"}: Red & Yellow
-                        </SelectItem>
-                        <SelectItem value={TEAM_COLOR_PREFERENCES.ALTERNATE} data-testid="team-color-alternate">
-                          {singlesPlayers[0] || "Player 1"}: Red & Yellow, {singlesPlayers[1] || "Player 2"}: Blue & Black
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Team color selection" data-testid="visual-color-selector">
+                      
+                      {/* Standard Color Option */}
+                      <button
+                        type="button"
+                        role="radio" 
+                        aria-checked={teamColorPreference === TEAM_COLOR_PREFERENCES.STANDARD}
+                        className={`p-3 border-2 rounded-lg hover-elevate transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 text-left ${
+                          teamColorPreference === TEAM_COLOR_PREFERENCES.STANDARD 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                        onClick={() => setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD);
+                          }
+                        }}
+                        data-testid="team-color-standard"
+                        aria-label={`Standard colors: ${singlesPlayers[0] || "Player 1"} gets Blue and Black balls, ${singlesPlayers[1] || "Player 2"} gets Red and Yellow balls`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="font-medium text-sm">
+                              {singlesPlayers[0] || "Player 1"}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Blue }}
+                                title="Blue"
+                                aria-hidden="true"
+                              />
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Black }}
+                                title="Black"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="font-medium text-sm">
+                              {singlesPlayers[1] || "Player 2"}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Red }}
+                                title="Red"
+                                aria-hidden="true"
+                              />
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Yellow }}
+                                title="Yellow"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Alternate Color Option */}
+                      <button
+                        type="button"
+                        role="radio" 
+                        aria-checked={teamColorPreference === TEAM_COLOR_PREFERENCES.ALTERNATE}
+                        className={`p-3 border-2 rounded-lg hover-elevate transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 text-left ${
+                          teamColorPreference === TEAM_COLOR_PREFERENCES.ALTERNATE 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                        onClick={() => setTeamColorPreference(TEAM_COLOR_PREFERENCES.ALTERNATE)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setTeamColorPreference(TEAM_COLOR_PREFERENCES.ALTERNATE);
+                          }
+                        }}
+                        data-testid="team-color-alternate"
+                        aria-label={`Alternate colors: ${singlesPlayers[0] || "Player 1"} gets Red and Yellow balls, ${singlesPlayers[1] || "Player 2"} gets Blue and Black balls`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="font-medium text-sm">
+                              {singlesPlayers[0] || "Player 1"}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Red }}
+                                title="Red"
+                                aria-hidden="true"
+                              />
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Yellow }}
+                                title="Yellow"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="font-medium text-sm">
+                              {singlesPlayers[1] || "Player 2"}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Blue }}
+                                title="Blue"
+                                aria-hidden="true"
+                              />
+                              <div 
+                                className="w-4 h-4 rounded-full border border-border" 
+                                style={{ backgroundColor: CROQUET_BALL_COLORS.Black }}
+                                title="Black"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                      
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       Choose which team gets which croquet ball colors
                     </div>
