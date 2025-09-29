@@ -334,8 +334,16 @@ function CroquetField({
           onClick={handleFieldClick}
         >
           <div className="relative w-full h-full bg-croquet-field/20 p-4">
-      {/* Field boundary */}
-      <div className="absolute inset-2 border border-croquet-boundary/50 rounded-md" />
+      {/* Field boundary - 5 units larger than out of bounds line */}
+      <div 
+        className="absolute border border-croquet-boundary/50 rounded-md"
+        style={{
+          left: '20%',
+          top: '0%',
+          width: '60%',
+          height: '100%'
+        }}
+      />
       
       {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
       <div 
@@ -487,10 +495,6 @@ function CroquetField({
         );
       })}
       
-      {/* Field labels */}
-      <div className="absolute top-2 left-2 text-xs text-croquet-boundary font-medium">
-        9-Wicket Field ({gameMode === "singles" ? "Singles" : "Doubles"})
-      </div>
       
       {/* Finished balls */}
       {balls.filter(ball => ball.isFinished).map((ball, index) => {
