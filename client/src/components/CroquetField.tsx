@@ -135,17 +135,31 @@ function CroquetField({
   // Calculate snapped position for ball collision
   const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
     const dx = placedX - targetX;
+    const dy = placedY - targetY;
     const ballRadius = getDynamicBallRadius();
     const snapDistance = ballRadius * 2.0; // Balls touching: center-to-center distance = 2 * radius
     
-    // Determine if ball should snap to left or right based on placement direction
-    const snapToRight = dx > 0;
-    const snappedX = snapToRight ? targetX + snapDistance : targetX - snapDistance;
+    // Calculate the distance from target to placed position
+    const distance = Math.sqrt(dx * dx + dy * dy);
     
-    // Keep snapped position within field bounds (25%-75%)
-    const boundedSnappedX = Math.max(25, Math.min(75, snappedX));
+    // If the balls are exactly on top of each other, default to snapping to the right
+    if (distance === 0) {
+      return { x: targetX + snapDistance, y: targetY };
+    }
     
-    return { x: boundedSnappedX, y: targetY };
+    // Calculate normalized direction vector
+    const directionX = dx / distance;
+    const directionY = dy / distance;
+    
+    // Calculate snapped position in the direction of placement
+    const snappedX = targetX + directionX * snapDistance;
+    const snappedY = targetY + directionY * snapDistance;
+    
+    // Keep snapped position within overall field bounds (0%-100%) but allow anywhere within field
+    const boundedX = Math.max(0, Math.min(100, snappedX));
+    const boundedY = Math.max(0, Math.min(100, snappedY));
+    
+    return { x: boundedX, y: boundedY };
   }, [getDynamicBallRadius]);
 
   // Calculate real-time preview position during drag
@@ -157,24 +171,21 @@ function CroquetField({
     const x = ((mouseX - rect.left) / rect.width) * 100;
     const y = ((mouseY - rect.top) / rect.height) * 100;
     
-    // Ensure position is within bounds
+    // Ensure position is within field bounds
     const boundedX = Math.max(0, Math.min(100, x));
     const boundedY = Math.max(0, Math.min(100, y));
     
-    // Clamp horizontal position to red boundary area (25%-75%)
-    const clampedX = Math.max(25, Math.min(75, boundedX));
-    
     // Check for collisions with existing balls
     const allPositionedBalls = getBallsWithCustomPositions().filter(ball => ball.id !== draggedBallId);
-    let finalX = clampedX;
+    let finalX = boundedX;
     let finalY = boundedY;
     let snapTarget: string | null = null;
     
     for (const existingBall of allPositionedBalls) {
       if (existingBall.x !== undefined && existingBall.y !== undefined) {
-        if (checkCollision(clampedX, boundedY, existingBall.x, existingBall.y)) {
+        if (checkCollision(boundedX, boundedY, existingBall.x, existingBall.y)) {
           // Collision detected! Calculate snap position
-          const snapPos = calculateSnapPosition(clampedX, boundedY, existingBall.x, existingBall.y);
+          const snapPos = calculateSnapPosition(boundedX, boundedY, existingBall.x, existingBall.y);
           finalX = snapPos.x;
           finalY = snapPos.y;
           snapTarget = existingBall.id;
@@ -289,25 +300,22 @@ function CroquetField({
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
 
-    // Ensure position is within bounds
+    // Ensure position is within field bounds
     const boundedX = Math.max(0, Math.min(100, x));
     const boundedY = Math.max(0, Math.min(100, y));
 
-    // Clamp horizontal position to red boundary area (25%-75%)
-    const clampedX = Math.max(25, Math.min(75, boundedX));
-
     // Check for collisions with existing balls
     const allPositionedBalls = getBallsWithCustomPositions().filter(ball => ball.id !== selectedBallId);
-    let finalX = clampedX;
+    let finalX = boundedX;
     let finalY = boundedY;
     let collisionDetected = false;
     let targetBall: any = null;
 
     for (const existingBall of allPositionedBalls) {
       if (existingBall.x !== undefined && existingBall.y !== undefined) {
-        if (checkCollision(clampedX, boundedY, existingBall.x, existingBall.y)) {
+        if (checkCollision(boundedX, boundedY, existingBall.x, existingBall.y)) {
           // Collision detected! Snap to side of existing ball
-          const snapPos = calculateSnapPosition(clampedX, boundedY, existingBall.x, existingBall.y);
+          const snapPos = calculateSnapPosition(boundedX, boundedY, existingBall.x, existingBall.y);
           finalX = snapPos.x;
           finalY = snapPos.y;
           collisionDetected = true;
