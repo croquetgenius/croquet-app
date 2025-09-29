@@ -334,14 +334,24 @@ function CroquetField({
         <div className="absolute top-2 right-2 bg-orange-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
           ZOOM CONTAINER
         </div>
-        <div
-          ref={transformRef}
-          className="relative w-full h-full origin-center transition-transform duration-100"
+        {/* Boundary wrapper - positions transform content within field boundary */}
+        <div 
+          className="absolute"
           style={{
-            transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
+            left: '20%',
+            top: '-5%',
+            width: '60%',
+            height: '110%'
           }}
-          onClick={handleFieldClick}
         >
+          <div
+            ref={transformRef}
+            className="relative w-full h-full origin-center transition-transform duration-100"
+            style={{
+              transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
+            }}
+            onClick={handleFieldClick}
+          >
           <div className="absolute top-2 right-2 bg-pink-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
             TRANSFORM DIV
           </div>
@@ -349,39 +359,31 @@ function CroquetField({
             <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-cyan-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-20">
               MAIN FIELD DIV
             </div>
-      {/* Field boundary - 5 units larger than out of bounds line */}
-      <div 
-        className="absolute border border-croquet-boundary/50 rounded-md"
-        style={{
-          left: '20%',
-          top: '-5%',
-          width: '60%',
-          height: '110%'
-        }}
-      >
-        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
-          FIELD BOUNDARY
-        </div>
-      </div>
-      
-      {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
-      <div 
-        className="absolute border-2 border-red-500/80 rounded-sm"
-        style={{
-          left: '25%',
-          top: '0%', 
-          width: '50%',
-          height: '100%',
-        }}
-        title="Out of bounds area"
-        role="img"
-        aria-label="Out of bounds boundary"
-      >
-        <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
-          OUT OF BOUNDS
-        </div>
-      </div>
-      
+            {/* Field boundary visual border */}
+            <div className="absolute inset-0 border border-croquet-boundary/50 rounded-md pointer-events-none">
+              <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+                BOUNDARY WRAPPER
+              </div>
+            </div>
+            
+            {/* Out of bounds line - positioned relative to boundary wrapper */}
+            <div 
+              className="absolute border-2 border-red-500/80 rounded-sm pointer-events-none"
+              style={{
+                left: '8.33%',  /* (25% - 20%) / 60% * 100% */
+                top: '4.55%',   /* (0% - (-5%)) / 110% * 100% */
+                width: '83.33%', /* 50% / 60% * 100% */
+                height: '90.91%', /* 100% / 110% * 100% */
+              }}
+              title="Out of bounds area"
+              role="img"
+              aria-label="Out of bounds boundary"
+            >
+              <div className="absolute top-2 left-2 bg-white/80 px-2 py-1 text-xs font-bold text-black rounded">
+                OUT OF BOUNDS
+              </div>
+            </div>
+            
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
         const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
@@ -521,10 +523,11 @@ function CroquetField({
         );
       })}
       
-          </div>
-        </div>
-      </div>
-    </div>
+          </div> {/* Close main field div */}
+          </div> {/* Close transform div */}
+        </div> {/* Close boundary wrapper */}
+      </div> {/* Close zoom container */}
+    </div> {/* Close component */}
   );
 }
 
