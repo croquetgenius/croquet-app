@@ -257,8 +257,9 @@ function CroquetField({
     const snappedX = targetX + directionX * snapPercentageX;
     const snappedY = targetY + directionY * snapPercentageY;
     
-    // Keep snapped position within overall field bounds (0%-100%) but allow anywhere within field
-    const boundedX = Math.max(0, Math.min(100, snappedX));
+    // Keep snapped position within out-of-bounds lines (25%-75% horizontally) and field bounds vertically
+    // If outside the out-of-bounds area, snap to the nearest boundary line
+    const boundedX = snappedX < 25 ? 25 : (snappedX > 75 ? 75 : snappedX);
     const boundedY = Math.max(0, Math.min(100, snappedY));
     
     return { x: boundedX, y: boundedY };
@@ -273,8 +274,9 @@ function CroquetField({
     const x = ((mouseX - rect.left) / rect.width) * 100;
     const y = ((mouseY - rect.top) / rect.height) * 100;
     
-    // Ensure position is within field bounds
-    const boundedX = Math.max(0, Math.min(100, x));
+    // Ensure position is within out-of-bounds lines (25%-75% horizontally)
+    // If outside the out-of-bounds area, snap to the nearest boundary line
+    const boundedX = x < 25 ? 25 : (x > 75 ? 75 : x);
     const boundedY = Math.max(0, Math.min(100, y));
     
     // Check for collisions with existing balls
@@ -500,8 +502,9 @@ function CroquetField({
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
 
-    // Ensure position is within field bounds
-    const boundedX = Math.max(0, Math.min(100, x));
+    // Ensure position is within out-of-bounds lines (25%-75% horizontally)
+    // If outside the out-of-bounds area, snap to the nearest boundary line
+    const boundedX = x < 25 ? 25 : (x > 75 ? 75 : x);
     const boundedY = Math.max(0, Math.min(100, y));
 
     // Check for collisions with existing balls
