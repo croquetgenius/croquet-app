@@ -114,7 +114,7 @@ function CroquetField({
   const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
     const dx = placedX - targetX;
     const ballRadius = 2; // Ball radius in percentage units
-    const snapDistance = ballRadius * 2.2; // Slightly more than touching
+    const snapDistance = ballRadius * 2.0; // Exactly touching
     
     // Determine if ball should snap to left or right based on placement direction
     const snapToRight = dx > 0;
