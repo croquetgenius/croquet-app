@@ -480,6 +480,9 @@ function CroquetField({
 
   // Touch event handlers for pinch zoom and pan
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    // Don't handle field touch events if a ball is being dragged
+    if (dragState?.isDragging) return;
+    
     e.preventDefault();
     
     if (e.touches.length === 1) {
@@ -498,9 +501,12 @@ function CroquetField({
         y: (e.touches[0].clientY + e.touches[1].clientY) / 2
       });
     }
-  }, [getTouchDistance]);
+  }, [getTouchDistance, dragState]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    // Don't handle field touch events if a ball is being dragged
+    if (dragState?.isDragging) return;
+    
     e.preventDefault();
     
     if (e.touches.length === 1 && isDragging && lastTouch) {
@@ -530,7 +536,7 @@ function CroquetField({
       
       setLastPinchDistance(currentDistance);
     }
-  }, [isDragging, lastTouch, lastPinchDistance, getTouchDistance]);
+  }, [isDragging, lastTouch, lastPinchDistance, getTouchDistance, dragState]);
 
   const handleTouchEnd = useCallback(() => {
     setIsDragging(false);
