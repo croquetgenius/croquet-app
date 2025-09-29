@@ -632,7 +632,7 @@ export default function CroquetGame() {
               ) : (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => window.location.href = "/api/auth/login"}>
+                  <DropdownMenuItem onClick={() => window.location.href = "/api/login"}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Sign In</span>
                   </DropdownMenuItem>
