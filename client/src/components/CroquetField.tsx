@@ -107,7 +107,7 @@ function CroquetField({
     const dy = y1 - y2;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const ballRadius = 2; // Ball radius in percentage units
-    return distance < ballRadius * 2; // Collision if balls would overlap
+    return distance < ballRadius * 1.1; // Collision only when balls are almost directly on top of each other
   }, []);
 
   // Calculate snapped position for ball collision
