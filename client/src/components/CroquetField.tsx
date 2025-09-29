@@ -111,54 +111,89 @@ function CroquetField({
     }
   }, [isInteractive, selectedBallId, dragState]);
 
-  // Calculate dynamic ball radius based on field width and actual ball size (16px diameter)
+  // Calculate dynamic ball radius based on field dimensions and actual ball size (16px diameter)
   const getDynamicBallRadius = useCallback(() => {
-    if (!transformRef.current) return 1.8; // Fallback
+    if (!transformRef.current) return { x: 1.8, y: 1.8 }; // Fallback
     
     // Calculate ball radius based on actual visual size
     // Balls are styled with w-4 h-4 (16px diameter = 8px radius)
     const ballPixelRadius = 8; // 8px radius from w-4 h-4 classes
     const fieldWidth = transformRef.current.clientWidth;
+    const fieldHeight = transformRef.current.clientHeight;
     
-    // Convert pixel radius to percentage of field width
-    const radiusPercentage = (ballPixelRadius / fieldWidth) * 100;
+    // Convert pixel radius to percentage of field dimensions
+    const radiusPercentageX = (ballPixelRadius / fieldWidth) * 100;
+    const radiusPercentageY = (ballPixelRadius / fieldHeight) * 100;
     
     // Apply a scaling factor to account for visual touch appearance
     // 1.1 makes balls appear properly touching without overlap
-    return radiusPercentage * 1.1;
+    return { 
+      x: radiusPercentageX * 1.1, 
+      y: radiusPercentageY * 1.1 
+    };
   }, []);
 
   // Check for collision between two balls
   const checkCollision = useCallback((x1: number, y1: number, x2: number, y2: number) => {
     const dx = x1 - x2;
     const dy = y1 - y2;
-    const distance = Math.sqrt(dx * dx + dy * dy);
     const ballRadius = getDynamicBallRadius();
-    return distance < ballRadius * 2.2; // Doubled collision detection radius for easier ball snapping
+    
+    // Use elliptical collision detection for proper aspect ratio handling
+    const normalizedDx = dx / (ballRadius.x * 2.2);
+    const normalizedDy = dy / (ballRadius.y * 2.2);
+    const ellipticalDistance = Math.sqrt(normalizedDx * normalizedDx + normalizedDy * normalizedDy);
+    
+    return ellipticalDistance < 1; // Collision if within normalized ellipse
   }, [getDynamicBallRadius]);
 
   // Calculate snapped position for ball collision
   const calculateSnapPosition = useCallback((placedX: number, placedY: number, targetX: number, targetY: number) => {
+    if (!transformRef.current) return { x: placedX, y: placedY };
+    
     const dx = placedX - targetX;
     const dy = placedY - targetY;
-    const ballRadius = getDynamicBallRadius();
-    const snapDistance = ballRadius * 2.0; // Balls touching: center-to-center distance = 2 * radius
-    
-    // Calculate the distance from target to placed position
-    const distance = Math.sqrt(dx * dx + dy * dy);
     
     // If the balls are exactly on top of each other, default to snapping to the right
-    if (distance === 0) {
-      return { x: targetX + snapDistance, y: targetY };
+    if (dx === 0 && dy === 0) {
+      const ballRadius = getDynamicBallRadius();
+      return { x: targetX + ballRadius.x * 2.0, y: targetY };
     }
     
-    // Calculate normalized direction vector
+    // Calculate direction in regular coordinate space
+    const distance = Math.sqrt(dx * dx + dy * dy);
     const directionX = dx / distance;
     const directionY = dy / distance;
     
-    // Calculate snapped position in the direction of placement
-    const snappedX = targetX + directionX * snapDistance;
-    const snappedY = targetY + directionY * snapDistance;
+    // Use a consistent visual snap distance in pixels (16px = ball diameter = touching distance)
+    const snapPixelDistance = 16; // Ball diameter from w-4 h-4 classes
+    
+    // Convert this pixel distance to percentage coordinates for each axis
+    const fieldWidth = transformRef.current.clientWidth;
+    const fieldHeight = transformRef.current.clientHeight;
+    const snapPercentageX = (snapPixelDistance / fieldWidth) * 100;
+    const snapPercentageY = (snapPixelDistance / fieldHeight) * 100;
+    
+    // Debug logging
+    console.log(`Snap calculation debug:`, {
+      fieldWidth,
+      fieldHeight,
+      snapPixelDistance,
+      snapPercentageX,
+      snapPercentageY,
+      directionX,
+      directionY,
+      targetX,
+      targetY,
+      placedX,
+      placedY
+    });
+    
+    // Calculate snapped position maintaining the direction but using appropriate snap distances
+    const snappedX = targetX + directionX * snapPercentageX;
+    const snappedY = targetY + directionY * snapPercentageY;
+    
+    console.log(`Snap result:`, { snappedX, snappedY });
     
     // Keep snapped position within overall field bounds (0%-100%) but allow anywhere within field
     const boundedX = Math.max(0, Math.min(100, snappedX));
