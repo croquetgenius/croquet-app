@@ -380,6 +380,9 @@ function CroquetField({
               top: `${item.y}%`,
             }}
           >
+            <div className="absolute -top-8 -left-4 bg-yellow-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-10">
+              {item.type === "wicket" ? `W${item.wicket}` : `STAKE${item.wicket}`}
+            </div>
             {/* Wicket or stake */}
             {item.type === "wicket" ? (
               <button
