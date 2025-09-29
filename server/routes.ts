@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertDbMatchResultSchema, TEAM_COLOR_PREFERENCES } from "@shared/schema";
 import { ZodError } from "zod";
 import { z } from "zod";
+import { broadcaster } from "./broadcast.js";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware - From Replit Auth integration blueprint
@@ -125,6 +126,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching shared match:", error);
       res.status(500).json({ message: "Failed to fetch shared match" });
+    }
+  });
+
+  // SSE stream endpoint for real-time spectator updates
+  app.get("/api/spectate/:shareCode/stream", async (req, res) => {
+    const { shareCode } = req.params;
+    
+    try {
+      // Verify match exists and is shared
+      const match = await storage.getMatchByShareCode(shareCode);
+      
+      if (!match) {
+        return res.status(404).json({ message: "Shared match not found" });
+      }
+      
+      if (!match.isShared) {
+        return res.status(403).json({ message: "Match sharing is disabled" });
+      }
+      
+      // Set SSE headers
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Cache-Control'
+      });
+      
+      // Send initial connection event
+      res.write(`event: connected\ndata: {"message": "Connected to match ${shareCode}"}\n\n`);
+      
+      // Send initial match state
+      await broadcaster.sendInitialState(shareCode, res);
+      
+      // Register this connection for future updates
+      broadcaster.addConnection(shareCode, res);
+      
+      // Update spectator count
+      await broadcaster.updateSpectatorCount(shareCode);
+      
+    } catch (error) {
+      console.error(`Error setting up SSE for share code ${shareCode}:`, error);
+      res.status(500).json({ message: "Failed to establish live connection" });
     }
   });
 
