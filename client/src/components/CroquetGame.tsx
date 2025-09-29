@@ -27,7 +27,11 @@ import GameControls from "./GameControls";
 import MatchShare from "./MatchShare";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export default function CroquetGame() {
+interface CroquetGameProps {
+  initialMatchId?: string;
+}
+
+export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   // ALL HOOKS MUST BE DECLARED FIRST - NO EARLY RETURNS BEFORE HOOKS!
   
   // Get user authentication info
@@ -54,6 +58,13 @@ export default function CroquetGame() {
     isUpdating,
     isDeleting
   } = useCroquetData();
+
+  // Set initial match if provided
+  useEffect(() => {
+    if (initialMatchId && initialMatchId !== currentMatchId) {
+      setCurrentMatchId(initialMatchId);
+    }
+  }, [initialMatchId, currentMatchId, setCurrentMatchId]);
 
   // Selected player for editing (independent of whose turn it is)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);

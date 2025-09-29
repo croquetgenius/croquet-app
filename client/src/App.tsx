@@ -163,11 +163,22 @@ function SpectatorViewWrapper({ params }: { params: { shareCode: string } }) {
   );
 }
 
+function HomeWrapper() {
+  return <CroquetGame />;
+}
+
+function MatchWrapper({ params }: any) {
+  return <CroquetGame initialMatchId={params.matchId} />;
+}
+
 function Router() {
   return (
     <Switch>
       {/* Main croquet game - accessible to all */}
-      <Route path="/" component={CroquetGame} />
+      <Route path="/" component={HomeWrapper} />
+      
+      {/* Specific match game - accessible to all */}
+      <Route path="/match/:matchId" component={MatchWrapper} />
       
       {/* Spectator view for shared matches - accessible to all */}
       <Route path="/spectate/:shareCode" component={SpectatorViewWrapper} />
