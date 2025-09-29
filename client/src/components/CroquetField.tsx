@@ -495,25 +495,6 @@ function CroquetField({
         );
       })}
       
-      
-      {/* Finished balls */}
-      {balls.filter(ball => ball.isFinished).map((ball, index) => {
-        const player = players.find(p => p.ballIds.includes(ball.id));
-        return (
-          <div
-            key={ball.id}
-            className="absolute bottom-2 right-2"
-            style={{ marginRight: `${index * 18}px` }}
-          >
-            <div 
-              className="w-5 h-5 rounded-full border-2 border-croquet-completed"
-              style={{ backgroundColor: ball.color }}
-              title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Finished!`}
-              data-testid={`finished-ball-${ball.id}`}
-            />
-          </div>
-        );
-      })}
           </div>
         </div>
       </div>
