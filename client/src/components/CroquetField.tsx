@@ -271,7 +271,7 @@ function CroquetField({
   }, [isDragging, lastTouch]);
 
   return (
-    <div className="relative w-full bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden
+    <div className="relative w-full bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden m-4
                     h-[60vh] min-h-[400px] max-h-[900px]
                     md:h-[70vh] md:min-h-[500px]
                     lg:h-[80vh] lg:min-h-[600px]">
