@@ -217,33 +217,36 @@ function CroquetField({
   return (
     <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
       {/* Zoom Controls */}
-      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
+      <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
           size="icon"
           variant="outline"
           onClick={zoomIn}
-          className="bg-white/90 backdrop-blur-sm"
+          className="bg-white border-2 border-gray-300 shadow-lg hover:bg-gray-50"
           data-testid="zoom-in"
+          title="Zoom In"
         >
-          <ZoomIn className="h-4 w-4" />
+          <ZoomIn className="h-5 w-5 text-gray-700" />
         </Button>
         <Button
           size="icon"
           variant="outline"
           onClick={zoomOut}
-          className="bg-white/90 backdrop-blur-sm"
+          className="bg-white border-2 border-gray-300 shadow-lg hover:bg-gray-50"
           data-testid="zoom-out"
+          title="Zoom Out"
         >
-          <ZoomOut className="h-4 w-4" />
+          <ZoomOut className="h-5 w-5 text-gray-700" />
         </Button>
         <Button
           size="icon"
           variant="outline"
           onClick={resetZoom}
-          className="bg-white/90 backdrop-blur-sm"
+          className="bg-white border-2 border-gray-300 shadow-lg hover:bg-gray-50"
           data-testid="zoom-reset"
+          title="Reset Zoom"
         >
-          <RotateCcw className="h-4 w-4" />
+          <RotateCcw className="h-5 w-5 text-gray-700" />
         </Button>
       </div>
       
