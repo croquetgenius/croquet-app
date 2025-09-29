@@ -37,12 +37,17 @@ function CroquetField({
   currentBallId,
   isInteractive = true 
 }: CroquetFieldProps) {
-  // Zoom and pan state
-  const [transform, setTransform] = useState<Transform>({
-    scale: 1,
+  // Detect mobile device for initial zoom optimization
+  const isMobile = useCallback(() => {
+    return window.innerWidth < 768 || 'ontouchstart' in window;
+  }, []);
+
+  // Zoom and pan state with mobile-optimized initial values
+  const [transform, setTransform] = useState<Transform>(() => ({
+    scale: isMobile() ? 0.75 : 1, // Slightly zoomed out on mobile for better overview
     translateX: 0,
     translateY: 0
-  });
+  }));
   const [isDragging, setIsDragging] = useState(false);
   const [lastTouch, setLastTouch] = useState<{ x: number; y: number } | null>(null);
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
