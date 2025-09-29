@@ -422,6 +422,28 @@ export default function CroquetGame() {
     updateCurrentMatch({ game: updatedGame });
   };
 
+  const setBallPosition = (ballId: string, x: number, y: number) => {
+    // Block actions if game is finished
+    if (matchContext.game.status === "finished") return;
+    
+    // Optimized O(1) ball lookup and update
+    const currentBall = ballsById[ballId];
+    if (!currentBall) return;
+    
+    const updatedBalls = updateSingleBall(ballId, {
+      x: x,
+      y: y
+    });
+    
+    const updatedGame = {
+      ...matchContext.game,
+      balls: updatedBalls
+    };
+    
+    // No need to check for winning conditions since position doesn't affect game progress
+    updateCurrentMatch({ game: updatedGame });
+  };
+
   const nextBall = () => {
     // Block turn advancement if game is finished
     if (matchContext.game.status === "finished") return;
@@ -802,6 +824,9 @@ export default function CroquetGame() {
                       setBallWicket(ballId, wicketNumber);
                       console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
                     }
+                  }}
+                  onBallPositionUpdate={(ballId: string, x: number, y: number) => {
+                    setBallPosition(ballId, x, y);
                   }}
                   isInteractive={matchContext.game.status === "playing"}
                 />
