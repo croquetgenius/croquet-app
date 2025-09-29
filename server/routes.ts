@@ -272,6 +272,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Match not found" });
       }
 
+      // Handle sharing status changes and broadcast updates
+      try {
+        // If sharing was disabled, disconnect all spectators
+        if (updates.isShared === false && updatedMatch.shareCode) {
+          await broadcaster.disconnectAllSpectators(updatedMatch.shareCode);
+        } else {
+          // Broadcast update to connected spectators (if match is shared)
+          await broadcaster.broadcastMatchUpdate(matchId, updatedMatch);
+        }
+      } catch (broadcastError) {
+        // Don't fail the request if broadcasting fails
+        console.error("Failed to broadcast match update:", broadcastError);
+      }
+
       res.json(updatedMatch);
     } catch (error) {
       console.error("Error updating match:", error);
