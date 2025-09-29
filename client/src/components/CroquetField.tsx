@@ -16,6 +16,7 @@ interface CroquetFieldProps {
   gameMode: GameMode;
   wicketLayout: WicketPosition[];
   onBallWicketClick?: (ballId: string, wicketNumber: number) => void;
+  onBallPositionUpdate?: (ballId: string, x: number, y: number) => void; // New: for precise positioning
   currentBallId?: string; // Which ball is currently active
   isInteractive?: boolean;
 }
@@ -32,6 +33,7 @@ function CroquetField({
   gameMode,
   wicketLayout, 
   onBallWicketClick, 
+  onBallPositionUpdate,
   currentBallId,
   isInteractive = true 
 }: CroquetFieldProps) {
@@ -46,6 +48,9 @@ function CroquetField({
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
+  
+  // Ball selection state for positioning
+  const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
 
   const handleBallWicketClick = useCallback((ballId: string, wicketNumber: number) => {
     if (isInteractive && onBallWicketClick) {
@@ -58,6 +63,36 @@ function CroquetField({
   const getBallsAtWicket = useCallback((wicketNumber: number) => {
     return balls.filter(ball => ball.wicket === wicketNumber && !ball.isFinished);
   }, [balls]);
+
+  // Ball selection for positioning
+  const handleBallSelect = useCallback((ballId: string) => {
+    if (isInteractive) {
+      setSelectedBallId(ballId === selectedBallId ? null : ballId);
+      console.log(`Selected ball ${ballId} for positioning`);
+    }
+  }, [isInteractive, selectedBallId]);
+
+  // Field click for ball placement
+  const handleFieldClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (!isInteractive || !selectedBallId || !onBallPositionUpdate || !transformRef.current) {
+      return;
+    }
+
+    // Calculate click position relative to the field
+    const rect = transformRef.current.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+
+    // Ensure position is within bounds
+    const boundedX = Math.max(0, Math.min(100, x));
+    const boundedY = Math.max(0, Math.min(100, y));
+
+    onBallPositionUpdate(selectedBallId, boundedX, boundedY);
+    setSelectedBallId(null); // Deselect after placement
+    
+    const ball = balls.find(b => b.id === selectedBallId);
+    console.log(`Placed ball ${ball?.colorName} at position (${boundedX.toFixed(1)}%, ${boundedY.toFixed(1)}%)`);
+  }, [isInteractive, selectedBallId, onBallPositionUpdate, balls]);
 
   // Zoom control functions
   const zoomIn = useCallback(() => {
@@ -255,6 +290,17 @@ function CroquetField({
         {Math.round(transform.scale * 100)}%
       </div>
       
+      {/* Ball selection indicator */}
+      {selectedBallId && (
+        <div className="absolute top-16 left-4 z-10 bg-blue-500/90 text-white px-2 py-1 rounded text-xs font-medium">
+          {(() => {
+            const selectedBall = balls.find(b => b.id === selectedBallId);
+            const player = players.find(p => p.ballIds.includes(selectedBallId));
+            return `${selectedBall?.colorName} ball selected - Click field to place`;
+          })()}
+        </div>
+      )}
+      
       {/* Zoomable field container */}
       <div
         ref={fieldRef}
@@ -272,6 +318,7 @@ function CroquetField({
           style={{
             transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
           }}
+          onClick={handleFieldClick}
         >
           <div className="relative w-full h-full bg-croquet-field/20 p-4">
       {/* Field boundary */}
@@ -325,21 +372,29 @@ function CroquetField({
             {ballsAtWicket.map((ball, index) => {
               const player = players.find(p => p.ballIds.includes(ball.id));
               const isCurrentBall = ball.id === currentBallId;
+              const isSelectedBall = ball.id === selectedBallId;
               
               return (
-                <div
+                <button
                   key={ball.id}
                   className={`
-                    absolute w-4 h-4 rounded-full border-2 shadow-sm
-                    ${isCurrentBall ? 'border-croquet-active' : 'border-white'}
-                    ${isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+                    absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
+                    transition-all duration-200
+                    ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
+                    ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+                    ${isInteractive ? 'hover:scale-110' : ''}
                   `}
                   style={{
                     backgroundColor: ball.color,
                     left: `${-8 + index * 10}px`,
                     top: `${-20 - index * 8}px`,
                   }}
-                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}`}
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent field click
+                    handleBallSelect(ball.id);
+                  }}
+                  disabled={!isInteractive}
+                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
                   data-testid={`ball-marker-${ball.id}`}
                 />
               );
