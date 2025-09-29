@@ -107,6 +107,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Spectator endpoint - fetch match by share code
+  app.get("/api/spectate/:shareCode", async (req, res) => {
+    try {
+      const { shareCode } = req.params;
+      const match = await storage.getMatchByShareCode(shareCode);
+      
+      if (!match) {
+        return res.status(404).json({ message: "Shared match not found" });
+      }
+      
+      if (!match.isShared) {
+        return res.status(403).json({ message: "Match sharing is disabled" });
+      }
+      
+      res.json(match);
+    } catch (error) {
+      console.error("Error fetching shared match:", error);
+      res.status(500).json({ message: "Failed to fetch shared match" });
+    }
+  });
+
   app.post("/api/matches", async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || null; // Optional - can be null for anonymous users
