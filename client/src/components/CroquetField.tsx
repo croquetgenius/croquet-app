@@ -384,25 +384,25 @@ function CroquetField({
               </div>
             </div>
             
-      {/* Wickets and Stakes */}
-      {wicketLayout.map((item) => {
-        const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
-        
-        return (
-          <div
-            key={`${item.type}-${item.wicket}`}
-            className="absolute transform -translate-x-1/2 -translate-y-1/2"
-            style={{
-              left: `${item.x}%`,
-              top: `${item.y}%`,
-            }}
-          >
-            <div className="absolute -top-8 -left-4 bg-yellow-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-10">
-              {item.type === "wicket" ? `W${item.wicket}` : `STAKE${item.wicket}`}
-            </div>
-            {/* Wicket or stake */}
-            {item.type === "wicket" ? (
-              <button
+            {/* Wickets and Stakes */}
+            {wicketLayout.map((item) => {
+              const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
+              
+              return (
+                <div
+                  key={`${item.type}-${item.wicket}`}
+                  className="absolute transform -translate-x-1/2 -translate-y-1/2"
+                  style={{
+                    left: `${item.x}%`,
+                    top: `${item.y}%`,
+                  }}
+                >
+                  <div className="absolute -top-8 -left-4 bg-yellow-200/90 px-1 py-0.5 text-xs font-bold text-black rounded z-10">
+                    {item.type === "wicket" ? `W${item.wicket}` : `STAKE${item.wicket}`}
+                  </div>
+                  {/* Wicket or stake */}
+                  {item.type === "wicket" ? (
+                    <button
                 className={`
                   w-10 h-8 flex items-center justify-center
                   ${isInteractive ? 'hover-elevate active-elevate-2 cursor-pointer' : 'cursor-default'}
@@ -444,20 +444,55 @@ function CroquetField({
                     fill="none"
                     strokeLinecap="round"
                   />
-                </svg>
-              </button>
-            ) : (
-              <div
-                className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
-                title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-                data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
-                role="img"
-                aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
-              />
-            )}
+                      </svg>
+                    </button>
+                  ) : (
+                    <div
+                      className="w-3 h-12 bg-croquet-wicket border border-croquet-boundary rounded-sm"
+                      title={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
+                      data-testid={item.wicket === 0 ? "stake-start" : "stake-turning"}
+                      role="img"
+                      aria-label={item.wicket === 0 ? "Starting Stake" : "Turning Stake"}
+                    />
+                  )}
+                  
+                  {/* Balls at this wicket */}
+                  {ballsAtWicket.map((ball, index) => {
+                    const player = players.find(p => p.ballIds.includes(ball.id));
+                    const isCurrentBall = ball.id === currentBallId;
+                    const isSelectedBall = ball.id === selectedBallId;
+                    
+                    return (
+                      <button
+                        key={ball.id}
+                        className={`
+                          absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
+                          transition-all duration-200
+                          ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
+                          ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+                          ${isInteractive ? 'hover:scale-110' : ''}
+                        `}
+                        style={{
+                          backgroundColor: ball.color,
+                          left: `${-8 + index * 10}px`,
+                          top: `${-20 - index * 8}px`,
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation(); // Prevent field click
+                          handleBallSelect(ball.id);
+                        }}
+                        disabled={!isInteractive}
+                        title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
+                        data-testid={`ball-marker-${ball.id}`}
+                      />
+                    );
+                  })}
+                </div>
+              );
+            })}
             
-            {/* Balls at this wicket */}
-            {ballsAtWicket.map((ball, index) => {
+            {/* Balls with custom positions */}
+            {getBallsWithCustomPositions().map((ball) => {
               const player = players.find(p => p.ballIds.includes(ball.id));
               const isCurrentBall = ball.id === currentBallId;
               const isSelectedBall = ball.id === selectedBallId;
@@ -467,61 +502,26 @@ function CroquetField({
                   key={ball.id}
                   className={`
                     absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
-                    transition-all duration-200
+                    transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2
                     ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
                     ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
                     ${isInteractive ? 'hover:scale-110' : ''}
                   `}
                   style={{
                     backgroundColor: ball.color,
-                    left: `${-8 + index * 10}px`,
-                    top: `${-20 - index * 8}px`,
+                    left: `${ball.x}%`,
+                    top: `${ball.y}%`,
                   }}
                   onClick={(e) => {
                     e.stopPropagation(); // Prevent field click
                     handleBallSelect(ball.id);
                   }}
                   disabled={!isInteractive}
-                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
-                  data-testid={`ball-marker-${ball.id}`}
+                  title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
+                  data-testid={`ball-positioned-${ball.id}`}
                 />
               );
             })}
-          </div>
-        );
-      })}
-      
-      {/* Balls with custom positions */}
-      {getBallsWithCustomPositions().map((ball) => {
-        const player = players.find(p => p.ballIds.includes(ball.id));
-        const isCurrentBall = ball.id === currentBallId;
-        const isSelectedBall = ball.id === selectedBallId;
-        
-        return (
-          <button
-            key={ball.id}
-            className={`
-              absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
-              transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2
-              ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
-              ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
-              ${isInteractive ? 'hover:scale-110' : ''}
-            `}
-            style={{
-              backgroundColor: ball.color,
-              left: `${ball.x}%`,
-              top: `${ball.y}%`,
-            }}
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent field click
-              handleBallSelect(ball.id);
-            }}
-            disabled={!isInteractive}
-            title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
-            data-testid={`ball-positioned-${ball.id}`}
-          />
-        );
-      })}
       
           </div> {/* Close main field div */}
           </div> {/* Close transform div */}
