@@ -289,6 +289,104 @@ function CroquetField({
     setDragState(null);
   }, [dragState, balls, onBallPositionUpdate, setCollisionAnimation]);
 
+  // Touch event handlers for ball dragging
+  const handleBallTouchStart = useCallback((e: React.TouchEvent, ballId: string) => {
+    if (!isInteractive || e.touches.length !== 1) return;
+    
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const ball = balls.find(b => b.id === ballId);
+    if (!ball) return;
+    
+    const touch = e.touches[0];
+    
+    // Get current ball position (either at wicket or custom position)
+    let startX, startY;
+    if (ball.x !== undefined && ball.y !== undefined) {
+      // Ball has custom position
+      startX = ball.x;
+      startY = ball.y;
+    } else {
+      // Ball is at wicket - use wicket position as starting point
+      const wicket = wicketLayout.find(w => w.wicket === ball.wicket && w.type === 'wicket');
+      if (wicket) {
+        startX = wicket.x;
+        startY = wicket.y;
+      } else {
+        startX = 50; // fallback
+        startY = 50;
+      }
+    }
+    
+    const preview = calculateDragPreview(touch.clientX, touch.clientY, ballId);
+    
+    setDragState({
+      ballId,
+      isDragging: true,
+      startPos: { x: startX, y: startY },
+      currentPos: { x: touch.clientX, y: touch.clientY },
+      previewPos: { x: preview.x, y: preview.y },
+      snapTarget: preview.snapTarget
+    });
+    
+    // Clear any existing selection
+    setSelectedBallId(null);
+    
+    console.log(`Started dragging ${ball.colorName} ball (touch)`);
+  }, [isInteractive, balls, wicketLayout, calculateDragPreview]);
+
+  const handleBallTouchMove = useCallback((e: TouchEvent) => {
+    if (!dragState || !dragState.isDragging || e.touches.length !== 1) return;
+    
+    e.preventDefault();
+    const touch = e.touches[0];
+    const preview = calculateDragPreview(touch.clientX, touch.clientY, dragState.ballId);
+    
+    setDragState(prev => prev ? {
+      ...prev,
+      currentPos: { x: touch.clientX, y: touch.clientY },
+      previewPos: { x: preview.x, y: preview.y },
+      snapTarget: preview.snapTarget
+    } : null);
+  }, [dragState, calculateDragPreview]);
+
+  const handleBallTouchEnd = useCallback((e: TouchEvent) => {
+    if (!dragState || !dragState.isDragging || !onBallPositionUpdate) {
+      setDragState(null);
+      return;
+    }
+    
+    e.preventDefault();
+    
+    const { ballId, previewPos, snapTarget } = dragState;
+    const ball = balls.find(b => b.id === ballId);
+    
+    // Update ball position
+    onBallPositionUpdate(ballId, previewPos.x, previewPos.y);
+    
+    // If collision detected, trigger explosion animation
+    if (snapTarget) {
+      const targetBall = balls.find(b => b.id === snapTarget);
+      if (targetBall && targetBall.x !== undefined && targetBall.y !== undefined) {
+        setCollisionAnimation({
+          ballIds: [ballId, snapTarget],
+          x: (previewPos.x + targetBall.x) / 2,
+          y: (previewPos.y + targetBall.y) / 2
+        });
+        
+        // Clear animation after duration
+        setTimeout(() => setCollisionAnimation(null), 600);
+        
+        console.log(`Ball collision! ${ball?.colorName} snapped to position (${previewPos.x.toFixed(1)}%, ${previewPos.y.toFixed(1)}%) (touch)`);
+      }
+    } else {
+      console.log(`Placed ball ${ball?.colorName} at position (${previewPos.x.toFixed(1)}%, ${previewPos.y.toFixed(1)}%) (touch)`);
+    }
+    
+    setDragState(null);
+  }, [dragState, balls, onBallPositionUpdate, setCollisionAnimation]);
+
   // Field click for ball placement
   const handleFieldClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (!isInteractive || !selectedBallId || !onBallPositionUpdate || !transformRef.current) {
@@ -519,6 +617,19 @@ function CroquetField({
     }
   }, [dragState?.isDragging, handleBallDragMove, handleBallDragEnd]);
 
+  // Add global touch events for ball dragging
+  useEffect(() => {
+    if (dragState?.isDragging) {
+      document.addEventListener('touchmove', handleBallTouchMove, { passive: false });
+      document.addEventListener('touchend', handleBallTouchEnd, { passive: false });
+
+      return () => {
+        document.removeEventListener('touchmove', handleBallTouchMove);
+        document.removeEventListener('touchend', handleBallTouchEnd);
+      };
+    }
+  }, [dragState?.isDragging, handleBallTouchMove, handleBallTouchEnd]);
+
   return (
     <div className="relative w-full aspect-[2/3] max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
       {/* Zoom Controls */}
@@ -744,6 +855,9 @@ function CroquetField({
                       handleBallDragStart(e, ball.id);
                     }
                   }}
+                  onTouchStart={(e) => {
+                    handleBallTouchStart(e, ball.id);
+                  }}
                   onClick={(e) => {
                     e.stopPropagation(); // Prevent field click
                     // Fallback to selection if drag didn't start
@@ -786,6 +900,9 @@ function CroquetField({
               if (e.button === 0) { // Left mouse button only
                 handleBallDragStart(e, ball.id);
               }
+            }}
+            onTouchStart={(e) => {
+              handleBallTouchStart(e, ball.id);
             }}
             onClick={(e) => {
               e.stopPropagation(); // Prevent field click
