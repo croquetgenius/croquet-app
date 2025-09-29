@@ -333,15 +333,7 @@ function CroquetField({
           }}
           onClick={handleFieldClick}
         >
-          <div 
-            className="absolute bg-croquet-field/20"
-            style={{
-              left: '25%',
-              top: '0%',
-              width: '50%',
-              height: '100%'
-            }}
-          >
+          <div className="relative w-full h-full bg-croquet-field/20 p-4">
       {/* Field boundary - 5 units larger than out of bounds line */}
       <div 
         className="absolute border border-croquet-boundary/50 rounded-md"
