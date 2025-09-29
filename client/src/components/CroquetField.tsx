@@ -51,6 +51,16 @@ function CroquetField({
   
   // Ball selection state for positioning
   const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
+  
+  // Drag and drop state
+  const [dragState, setDragState] = useState<{
+    ballId: string;
+    isDragging: boolean;
+    startPos: { x: number; y: number };
+    currentPos: { x: number; y: number };
+    previewPos: { x: number; y: number };
+    snapTarget: string | null;
+  } | null>(null);
 
   // Mobile-responsive initial scaling
   useEffect(() => {
@@ -93,13 +103,13 @@ function CroquetField({
   // State for collision animation
   const [collisionAnimation, setCollisionAnimation] = useState<{ballIds: [string, string], x: number, y: number} | null>(null);
 
-  // Ball selection for positioning
+  // Ball selection for positioning (legacy - keeping for backward compatibility)
   const handleBallSelect = useCallback((ballId: string) => {
-    if (isInteractive) {
+    if (isInteractive && !dragState) {
       setSelectedBallId(ballId === selectedBallId ? null : ballId);
       console.log(`Selected ball ${ballId} for positioning`);
     }
-  }, [isInteractive, selectedBallId]);
+  }, [isInteractive, selectedBallId, dragState]);
 
   // Calculate dynamic ball radius based on field width and actual ball size (16px diameter)
   const getDynamicBallRadius = useCallback(() => {
@@ -137,6 +147,136 @@ function CroquetField({
     
     return { x: boundedSnappedX, y: targetY };
   }, [getDynamicBallRadius]);
+
+  // Calculate real-time preview position during drag
+  const calculateDragPreview = useCallback((mouseX: number, mouseY: number, draggedBallId: string) => {
+    if (!transformRef.current) return { x: mouseX, y: mouseY, snapTarget: null };
+    
+    // Convert mouse position to field percentage
+    const rect = transformRef.current.getBoundingClientRect();
+    const x = ((mouseX - rect.left) / rect.width) * 100;
+    const y = ((mouseY - rect.top) / rect.height) * 100;
+    
+    // Ensure position is within bounds
+    const boundedX = Math.max(0, Math.min(100, x));
+    const boundedY = Math.max(0, Math.min(100, y));
+    
+    // Clamp horizontal position to red boundary area (25%-75%)
+    const clampedX = Math.max(25, Math.min(75, boundedX));
+    
+    // Check for collisions with existing balls
+    const allPositionedBalls = getBallsWithCustomPositions().filter(ball => ball.id !== draggedBallId);
+    let finalX = clampedX;
+    let finalY = boundedY;
+    let snapTarget: string | null = null;
+    
+    for (const existingBall of allPositionedBalls) {
+      if (existingBall.x !== undefined && existingBall.y !== undefined) {
+        if (checkCollision(clampedX, boundedY, existingBall.x, existingBall.y)) {
+          // Collision detected! Calculate snap position
+          const snapPos = calculateSnapPosition(clampedX, boundedY, existingBall.x, existingBall.y);
+          finalX = snapPos.x;
+          finalY = snapPos.y;
+          snapTarget = existingBall.id;
+          break; // Only handle collision with first ball found
+        }
+      }
+    }
+    
+    return { x: finalX, y: finalY, snapTarget };
+  }, [getBallsWithCustomPositions, checkCollision, calculateSnapPosition]);
+
+  // Ball drag handlers
+  const handleBallDragStart = useCallback((e: React.MouseEvent, ballId: string) => {
+    if (!isInteractive) return;
+    
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const ball = balls.find(b => b.id === ballId);
+    if (!ball) return;
+    
+    // Get current ball position (either at wicket or custom position)
+    let startX, startY;
+    if (ball.x !== undefined && ball.y !== undefined) {
+      // Ball has custom position
+      startX = ball.x;
+      startY = ball.y;
+    } else {
+      // Ball is at wicket - use wicket position as starting point
+      const wicket = wicketLayout.find(w => w.wicket === ball.wicket && w.type === 'wicket');
+      if (wicket) {
+        startX = wicket.x;
+        startY = wicket.y;
+      } else {
+        startX = 50; // fallback
+        startY = 50;
+      }
+    }
+    
+    const preview = calculateDragPreview(e.clientX, e.clientY, ballId);
+    
+    setDragState({
+      ballId,
+      isDragging: true,
+      startPos: { x: startX, y: startY },
+      currentPos: { x: e.clientX, y: e.clientY },
+      previewPos: { x: preview.x, y: preview.y },
+      snapTarget: preview.snapTarget
+    });
+    
+    // Clear any existing selection
+    setSelectedBallId(null);
+    
+    console.log(`Started dragging ${ball.colorName} ball`);
+  }, [isInteractive, balls, wicketLayout, calculateDragPreview]);
+
+  const handleBallDragMove = useCallback((e: MouseEvent) => {
+    if (!dragState || !dragState.isDragging) return;
+    
+    const preview = calculateDragPreview(e.clientX, e.clientY, dragState.ballId);
+    
+    setDragState(prev => prev ? {
+      ...prev,
+      currentPos: { x: e.clientX, y: e.clientY },
+      previewPos: { x: preview.x, y: preview.y },
+      snapTarget: preview.snapTarget
+    } : null);
+  }, [dragState, calculateDragPreview]);
+
+  const handleBallDragEnd = useCallback((e: MouseEvent) => {
+    if (!dragState || !dragState.isDragging || !onBallPositionUpdate) {
+      setDragState(null);
+      return;
+    }
+    
+    const { ballId, previewPos, snapTarget } = dragState;
+    const ball = balls.find(b => b.id === ballId);
+    
+    // Update ball position
+    onBallPositionUpdate(ballId, previewPos.x, previewPos.y);
+    
+    // If collision detected, trigger explosion animation
+    if (snapTarget) {
+      const targetBall = balls.find(b => b.id === snapTarget);
+      if (targetBall && targetBall.x !== undefined && targetBall.y !== undefined) {
+        setCollisionAnimation({
+          ballIds: [ballId, snapTarget],
+          x: (previewPos.x + targetBall.x) / 2,
+          y: (previewPos.y + targetBall.y) / 2
+        });
+        
+        // Clear animation after duration
+        setTimeout(() => setCollisionAnimation(null), 600);
+        
+        console.log(`Ball collision! ${ball?.colorName} snapped to position (${previewPos.x.toFixed(1)}%, ${previewPos.y.toFixed(1)}%)`);
+      }
+    } else {
+      console.log(`Placed ball ${ball?.colorName} at position (${previewPos.x.toFixed(1)}%, ${previewPos.y.toFixed(1)}%)`);
+    }
+    
+    setDragState(null);
+  }, [dragState, balls, onBallPositionUpdate, setCollisionAnimation]);
 
   // Field click for ball placement
   const handleFieldClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
@@ -322,9 +462,9 @@ function CroquetField({
     setLastTouch(null);
   }, []);
 
-  // Add global mouse events for dragging
+  // Add global mouse events for field panning
   useEffect(() => {
-    if (isDragging) {
+    if (isDragging && !dragState) { // Only pan field if not dragging a ball
       const handleGlobalMouseMove = (e: MouseEvent) => {
         if (lastTouch) {
           const deltaX = e.clientX - lastTouch.x;
@@ -356,7 +496,20 @@ function CroquetField({
         document.removeEventListener('mouseup', handleGlobalMouseUp);
       };
     }
-  }, [isDragging, lastTouch]);
+  }, [isDragging, lastTouch, dragState]);
+
+  // Add global mouse events for ball dragging
+  useEffect(() => {
+    if (dragState?.isDragging) {
+      document.addEventListener('mousemove', handleBallDragMove);
+      document.addEventListener('mouseup', handleBallDragEnd);
+
+      return () => {
+        document.removeEventListener('mousemove', handleBallDragMove);
+        document.removeEventListener('mouseup', handleBallDragEnd);
+      };
+    }
+  }, [dragState?.isDragging, handleBallDragMove, handleBallDragEnd]);
 
   return (
     <div className="relative w-full aspect-[2/3] max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
@@ -578,9 +731,17 @@ function CroquetField({
                     left: `${-8 + index * 10}px`,
                     top: `${-20 - index * 8}px`,
                   }}
+                  onMouseDown={(e) => {
+                    if (e.button === 0) { // Left mouse button only
+                      handleBallDragStart(e, ball.id);
+                    }
+                  }}
                   onClick={(e) => {
                     e.stopPropagation(); // Prevent field click
-                    handleBallSelect(ball.id);
+                    // Fallback to selection if drag didn't start
+                    if (!dragState) {
+                      handleBallSelect(ball.id);
+                    }
                   }}
                   disabled={!isInteractive}
                   title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket}${isSelectedBall ? ' (Selected for positioning)' : ''}`}
@@ -613,9 +774,17 @@ function CroquetField({
               left: `${ball.x}%`,
               top: `${ball.y}%`,
             }}
+            onMouseDown={(e) => {
+              if (e.button === 0) { // Left mouse button only
+                handleBallDragStart(e, ball.id);
+              }
+            }}
             onClick={(e) => {
               e.stopPropagation(); // Prevent field click
-              handleBallSelect(ball.id);
+              // Fallback to selection if drag didn't start
+              if (!dragState) {
+                handleBallSelect(ball.id);
+              }
             }}
             disabled={!isInteractive}
             title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
@@ -623,6 +792,72 @@ function CroquetField({
           />
         );
       })}
+
+      {/* Drag preview and snap indicators */}
+      {dragState?.isDragging && (
+        <>
+          {/* Snap target indicator */}
+          {dragState.snapTarget && (() => {
+            const targetBall = balls.find(b => b.id === dragState.snapTarget);
+            if (targetBall && targetBall.x !== undefined && targetBall.y !== undefined) {
+              return (
+                <div
+                  className="absolute w-8 h-8 rounded-full border-2 border-yellow-400 border-dashed transform -translate-x-1/2 -translate-y-1/2 animate-pulse pointer-events-none"
+                  style={{
+                    left: `${targetBall.x}%`,
+                    top: `${targetBall.y}%`,
+                  }}
+                  aria-label="Snap target"
+                />
+              );
+            }
+            return null;
+          })()}
+          
+          {/* Ghost ball preview */}
+          <div
+            className="absolute w-4 h-4 rounded-full border-2 border-white border-dashed transform -translate-x-1/2 -translate-y-1/2 opacity-70 pointer-events-none z-20"
+            style={{
+              backgroundColor: (() => {
+                const draggedBall = balls.find(b => b.id === dragState.ballId);
+                return draggedBall?.color || '#666';
+              })(),
+              left: `${dragState.previewPos.x}%`,
+              top: `${dragState.previewPos.y}%`,
+            }}
+            aria-label="Ball preview position"
+          />
+          
+          {/* Snap connection line */}
+          {dragState.snapTarget && (() => {
+            const targetBall = balls.find(b => b.id === dragState.snapTarget);
+            if (targetBall && targetBall.x !== undefined && targetBall.y !== undefined) {
+              // Calculate line position and angle
+              const dx = dragState.previewPos.x - targetBall.x;
+              const dy = dragState.previewPos.y - targetBall.y;
+              const length = Math.sqrt(dx * dx + dy * dy);
+              const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+              const centerX = (dragState.previewPos.x + targetBall.x) / 2;
+              const centerY = (dragState.previewPos.y + targetBall.y) / 2;
+              
+              return (
+                <div
+                  className="absolute h-0.5 bg-yellow-400 opacity-60 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{
+                    left: `${centerX}%`,
+                    top: `${centerY}%`,
+                    width: `${length}%`,
+                    transformOrigin: 'center',
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                  }}
+                  aria-label="Snap connection"
+                />
+              );
+            }
+            return null;
+          })()}
+        </>
+      )}
 
       {/* Collision explosion animation */}
       {collisionAnimation && (
