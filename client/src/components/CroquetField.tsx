@@ -61,7 +61,20 @@ function CroquetField({
   }, [isInteractive, onBallWicketClick, balls]);
 
   const getBallsAtWicket = useCallback((wicketNumber: number) => {
-    return balls.filter(ball => ball.wicket === wicketNumber && !ball.isFinished);
+    return balls.filter(ball => 
+      ball.wicket === wicketNumber && 
+      !ball.isFinished && 
+      (ball.x === undefined || ball.y === undefined) // Only show balls without custom positions at wickets
+    );
+  }, [balls]);
+
+  // Get balls with custom positions
+  const getBallsWithCustomPositions = useCallback(() => {
+    return balls.filter(ball => 
+      !ball.isFinished && 
+      ball.x !== undefined && 
+      ball.y !== undefined
+    );
   }, [balls]);
 
   // Ball selection for positioning
@@ -400,6 +413,38 @@ function CroquetField({
               );
             })}
           </div>
+        );
+      })}
+      
+      {/* Balls with custom positions */}
+      {getBallsWithCustomPositions().map((ball) => {
+        const player = players.find(p => p.ballIds.includes(ball.id));
+        const isCurrentBall = ball.id === currentBallId;
+        const isSelectedBall = ball.id === selectedBallId;
+        
+        return (
+          <button
+            key={ball.id}
+            className={`
+              absolute w-4 h-4 rounded-full border-2 shadow-sm cursor-pointer
+              transition-all duration-200 transform -translate-x-1/2 -translate-y-1/2
+              ${isSelectedBall ? 'border-blue-500 w-5 h-5' : isCurrentBall ? 'border-croquet-active' : 'border-white'}
+              ${isSelectedBall ? 'ring-2 ring-blue-500/50' : isCurrentBall ? 'ring-2 ring-croquet-active/50' : ''}
+              ${isInteractive ? 'hover:scale-110' : ''}
+            `}
+            style={{
+              backgroundColor: ball.color,
+              left: `${ball.x}%`,
+              top: `${ball.y}%`,
+            }}
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent field click
+              handleBallSelect(ball.id);
+            }}
+            disabled={!isInteractive}
+            title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Wicket ${ball.wicket} - Custom position${isSelectedBall ? ' (Selected for positioning)' : ''}`}
+            data-testid={`ball-positioned-${ball.id}`}
+          />
         );
       })}
       
