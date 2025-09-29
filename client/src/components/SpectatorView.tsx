@@ -12,7 +12,11 @@ interface SpectatorViewProps {
 }
 
 export default function SpectatorView({ game, shareCode, spectatorCount }: SpectatorViewProps) {
-  const currentPlayer = game.players[game.currentPlayerIndex];
+  // Get current ball from turnOrder and find the player who owns it
+  const currentBallId = game.turnOrder[game.currentBallIndex];
+  const currentPlayer = game.players.find(player => 
+    player.ballIds.includes(currentBallId)
+  );
 
   return (
     <div className="min-h-screen bg-background p-4">
@@ -50,7 +54,7 @@ export default function SpectatorView({ game, shareCode, spectatorCount }: Spect
                 <div className="text-sm text-muted-foreground">Game Status</div>
                 <div className="font-semibold capitalize">{game.status}</div>
               </div>
-              {game.status === "playing" && (
+              {game.status === "playing" && currentPlayer && (
                 <div>
                   <div className="text-sm text-muted-foreground">Current Turn</div>
                   <div className="font-semibold text-croquet-active">
@@ -73,7 +77,9 @@ export default function SpectatorView({ game, shareCode, spectatorCount }: Spect
           </CardHeader>
           <CardContent>
             <CroquetField 
+              balls={game.balls}
               players={game.players}
+              gameMode={game.mode}
               wicketLayout={game.wicketLayout}
               isInteractive={false}
             />
@@ -82,15 +88,21 @@ export default function SpectatorView({ game, shareCode, spectatorCount }: Spect
 
         {/* Players */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {game.players.map((player, index) => (
-            <PlayerCard
-              key={player.id}
-              player={player}
-              isCurrentPlayer={index === game.currentPlayerIndex}
-              allPlayers={game.players}
-              isSpectatorMode={true}
-            />
-          ))}
+          {game.players.map((player) => {
+            const playerBalls = game.balls.filter(ball => player.ballIds.includes(ball.id));
+            return (
+              <PlayerCard
+                key={player.id}
+                player={player}
+                playerBalls={playerBalls}
+                gameMode={game.mode}
+                isCurrentTurn={currentPlayer?.id === player.id}
+                currentBallId={currentBallId}
+                allBalls={game.balls}
+                isSpectatorMode={true}
+              />
+            );
+          })}
         </div>
 
         {/* Live Updates Notice */}
