@@ -511,9 +511,6 @@ function CroquetField({
               title={`${ball.colorName} ball${player ? ` (${player.name})` : ''} - Finished!`}
               data-testid={`finished-ball-${ball.id}`}
             />
-            <div className="text-xs text-center text-croquet-completed font-medium mt-1">
-              {ball.colorName}
-            </div>
           </div>
         );
       })}
