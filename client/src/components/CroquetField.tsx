@@ -355,10 +355,10 @@ function CroquetField({
       <div 
         className="absolute border border-croquet-boundary/50 rounded-md"
         style={{
-          left: '2%',
-          top: '-1%',
-          width: '96%',
-          height: '102%'
+          left: '20%',
+          top: '-5%',
+          width: '60%',
+          height: '110%'
         }}
       />
       
