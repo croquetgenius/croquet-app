@@ -119,7 +119,7 @@ function CroquetField({
     const dy = y1 - y2;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const ballRadius = getDynamicBallRadius();
-    return distance < ballRadius * 1.1; // Collision only when balls are almost directly on top of each other
+    return distance < ballRadius * 2.2; // Doubled collision detection radius for easier ball snapping
   }, [getDynamicBallRadius]);
 
   // Calculate snapped position for ball collision
