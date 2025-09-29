@@ -1,5 +1,7 @@
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState, useRef, useEffect } from "react";
 import { Ball, Player, GameMode } from "@shared/schema";
+import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface WicketPosition {
   wicket: number;
@@ -18,6 +20,12 @@ interface CroquetFieldProps {
   isInteractive?: boolean;
 }
 
+interface Transform {
+  scale: number;
+  translateX: number;
+  translateY: number;
+}
+
 function CroquetField({ 
   balls, 
   players,
@@ -27,6 +35,18 @@ function CroquetField({
   currentBallId,
   isInteractive = true 
 }: CroquetFieldProps) {
+  // Zoom and pan state
+  const [transform, setTransform] = useState<Transform>({
+    scale: 1,
+    translateX: 0,
+    translateY: 0
+  });
+  const [isDragging, setIsDragging] = useState(false);
+  const [lastTouch, setLastTouch] = useState<{ x: number; y: number } | null>(null);
+  const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const transformRef = useRef<HTMLDivElement>(null);
+
   const handleBallWicketClick = useCallback((ballId: string, wicketNumber: number) => {
     if (isInteractive && onBallWicketClick) {
       onBallWicketClick(ballId, wicketNumber);
@@ -39,8 +59,218 @@ function CroquetField({
     return balls.filter(ball => ball.wicket === wicketNumber && !ball.isFinished);
   }, [balls]);
 
+  // Zoom control functions
+  const zoomIn = useCallback(() => {
+    setTransform(prev => ({
+      ...prev,
+      scale: Math.min(prev.scale * 1.2, 3)
+    }));
+  }, []);
+
+  const zoomOut = useCallback(() => {
+    setTransform(prev => ({
+      ...prev,
+      scale: Math.max(prev.scale / 1.2, 0.5)
+    }));
+  }, []);
+
+  const resetZoom = useCallback(() => {
+    setTransform({
+      scale: 1,
+      translateX: 0,
+      translateY: 0
+    });
+  }, []);
+
+  // Get distance between two touch points
+  const getTouchDistance = useCallback((touch1: React.Touch, touch2: React.Touch) => {
+    const dx = touch1.clientX - touch2.clientX;
+    const dy = touch1.clientY - touch2.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }, []);
+
+  // Touch event handlers for pinch zoom and pan
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    
+    if (e.touches.length === 1) {
+      // Single touch - start pan
+      setIsDragging(true);
+      setLastTouch({
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY
+      });
+    } else if (e.touches.length === 2) {
+      // Two touches - start pinch zoom
+      setIsDragging(false);
+      setLastPinchDistance(getTouchDistance(e.touches[0], e.touches[1]));
+      setLastTouch({
+        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+      });
+    }
+  }, [getTouchDistance]);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    
+    if (e.touches.length === 1 && isDragging && lastTouch) {
+      // Single touch - pan (adjust for zoom level)
+      const deltaX = e.touches[0].clientX - lastTouch.x;
+      const deltaY = e.touches[0].clientY - lastTouch.y;
+      
+      setTransform(prev => ({
+        ...prev,
+        translateX: prev.translateX + deltaX / prev.scale,
+        translateY: prev.translateY + deltaY / prev.scale
+      }));
+      
+      setLastTouch({
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY
+      });
+    } else if (e.touches.length === 2 && lastPinchDistance && lastTouch) {
+      // Two touches - pinch zoom
+      const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
+      const scaleChange = currentDistance / lastPinchDistance;
+      
+      setTransform(prev => ({
+        ...prev,
+        scale: Math.min(Math.max(prev.scale * scaleChange, 0.5), 3)
+      }));
+      
+      setLastPinchDistance(currentDistance);
+    }
+  }, [isDragging, lastTouch, lastPinchDistance, getTouchDistance]);
+
+  const handleTouchEnd = useCallback(() => {
+    setIsDragging(false);
+    setLastTouch(null);
+    setLastPinchDistance(null);
+  }, []);
+
+  // Mouse wheel zoom
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const scaleChange = e.deltaY > 0 ? 0.9 : 1.1;
+    
+    setTransform(prev => ({
+      ...prev,
+      scale: Math.min(Math.max(prev.scale * scaleChange, 0.5), 3)
+    }));
+  }, []);
+
+  // Mouse event handlers for pan
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button === 0) { // Left mouse button
+      setIsDragging(true);
+      setLastTouch({
+        x: e.clientX,
+        y: e.clientY
+      });
+    }
+  }, []);
+
+  // Note: Mouse move handled by global listeners to avoid duplicate events
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+    setLastTouch(null);
+  }, []);
+
+  // Add global mouse events for dragging
+  useEffect(() => {
+    if (isDragging) {
+      const handleGlobalMouseMove = (e: MouseEvent) => {
+        if (lastTouch) {
+          const deltaX = e.clientX - lastTouch.x;
+          const deltaY = e.clientY - lastTouch.y;
+          
+          setTransform(prev => ({
+            ...prev,
+            translateX: prev.translateX + deltaX / prev.scale,
+            translateY: prev.translateY + deltaY / prev.scale
+          }));
+          
+          setLastTouch({
+            x: e.clientX,
+            y: e.clientY
+          });
+        }
+      };
+
+      const handleGlobalMouseUp = () => {
+        setIsDragging(false);
+        setLastTouch(null);
+      };
+
+      document.addEventListener('mousemove', handleGlobalMouseMove);
+      document.addEventListener('mouseup', handleGlobalMouseUp);
+
+      return () => {
+        document.removeEventListener('mousemove', handleGlobalMouseMove);
+        document.removeEventListener('mouseup', handleGlobalMouseUp);
+      };
+    }
+  }, [isDragging, lastTouch]);
+
   return (
-    <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg p-4">
+    <div className="relative w-full h-[900px] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
+      {/* Zoom Controls */}
+      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={zoomIn}
+          className="bg-white/90 backdrop-blur-sm"
+          data-testid="zoom-in"
+        >
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={zoomOut}
+          className="bg-white/90 backdrop-blur-sm"
+          data-testid="zoom-out"
+        >
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={resetZoom}
+          className="bg-white/90 backdrop-blur-sm"
+          data-testid="zoom-reset"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+      </div>
+      
+      {/* Zoom level indicator */}
+      <div className="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-xs font-medium">
+        {Math.round(transform.scale * 100)}%
+      </div>
+      
+      {/* Zoomable field container */}
+      <div
+        ref={fieldRef}
+        className="relative w-full h-full touch-none select-none"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseUp={handleMouseUp}
+      >
+        <div
+          ref={transformRef}
+          className="relative w-full h-full origin-center transition-transform duration-100"
+          style={{
+            transform: `translate(${transform.translateX}px, ${transform.translateY}px) scale(${transform.scale})`,
+          }}
+        >
+          <div className="relative w-full h-full bg-croquet-field/20 p-4">
       {/* Field boundary */}
       <div className="absolute inset-2 border border-croquet-boundary/50 rounded-md" />
       
@@ -141,6 +371,9 @@ function CroquetField({
           </div>
         );
       })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
