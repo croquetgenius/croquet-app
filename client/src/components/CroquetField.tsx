@@ -345,6 +345,20 @@ function CroquetField({
         }}
       />
       
+      {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
+      <div 
+        className="absolute border-2 border-red-500/80 rounded-sm"
+        style={{
+          left: '25%',
+          top: '0%', 
+          width: '50%',
+          height: '100%',
+        }}
+        title="Out of bounds area"
+        role="img"
+        aria-label="Out of bounds boundary"
+      />
+      
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
         const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
