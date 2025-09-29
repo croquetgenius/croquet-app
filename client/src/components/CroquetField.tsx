@@ -49,6 +49,13 @@ function CroquetField({
   const fieldRef = useRef<HTMLDivElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
   
+  // Performance optimization refs
+  const isPanningRef = useRef(false);
+  const pendingTransformRef = useRef<Transform | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const cachedBallRadiusRef = useRef<{ x: number; y: number } | null>(null);
+  const lastCacheSizeRef = useRef<{ width: number; height: number } | null>(null);
+  
   // Ball selection state for positioning
   const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
   
@@ -111,15 +118,23 @@ function CroquetField({
     }
   }, [isInteractive, selectedBallId, dragState]);
 
-  // Calculate dynamic ball radius based on field dimensions and actual ball size (16px diameter)
+  // Performance-optimized ball radius calculation with caching
   const getDynamicBallRadius = useCallback(() => {
     if (!transformRef.current) return { x: 1.8, y: 1.8 }; // Fallback
+    
+    const fieldWidth = transformRef.current.clientWidth;
+    const fieldHeight = transformRef.current.clientHeight;
+    
+    // Check if we can use cached value
+    if (cachedBallRadiusRef.current && lastCacheSizeRef.current &&
+        lastCacheSizeRef.current.width === fieldWidth && 
+        lastCacheSizeRef.current.height === fieldHeight) {
+      return cachedBallRadiusRef.current;
+    }
     
     // Calculate ball radius based on actual visual size
     // Balls are styled with w-4 h-4 (16px diameter = 8px radius)
     const ballPixelRadius = 8; // 8px radius from w-4 h-4 classes
-    const fieldWidth = transformRef.current.clientWidth;
-    const fieldHeight = transformRef.current.clientHeight;
     
     // Convert pixel radius to percentage of field dimensions
     const radiusPercentageX = (ballPixelRadius / fieldWidth) * 100;
@@ -127,10 +142,63 @@ function CroquetField({
     
     // Apply a scaling factor to account for visual touch appearance
     // 1.1 makes balls appear properly touching without overlap
-    return { 
+    const result = { 
       x: radiusPercentageX * 1.1, 
       y: radiusPercentageY * 1.1 
     };
+    
+    // Cache the result
+    cachedBallRadiusRef.current = result;
+    lastCacheSizeRef.current = { width: fieldWidth, height: fieldHeight };
+    
+    return result;
+  }, []);
+
+  // Smooth transform updates using requestAnimationFrame
+  const applyPendingTransform = useCallback(() => {
+    if (pendingTransformRef.current && transformRef.current) {
+      const { scale, translateX, translateY } = pendingTransformRef.current;
+      
+      // Apply transform directly to DOM element for smooth performance
+      transformRef.current.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+      
+      // Remove CSS transition during panning to prevent conflicts
+      if (isPanningRef.current) {
+        transformRef.current.style.transitionDuration = '0ms';
+      }
+      
+      pendingTransformRef.current = null;
+      animationFrameRef.current = null;
+    }
+  }, []);
+
+  // Schedule transform update with requestAnimationFrame
+  const scheduleTransformUpdate = useCallback((newTransform: Transform) => {
+    pendingTransformRef.current = newTransform;
+    
+    if (animationFrameRef.current === null) {
+      animationFrameRef.current = requestAnimationFrame(applyPendingTransform);
+    }
+  }, [applyPendingTransform]);
+
+  // Commit transform to React state (called when panning ends)
+  const commitTransform = useCallback(() => {
+    if (pendingTransformRef.current) {
+      setTransform(pendingTransformRef.current);
+      
+      // Restore CSS transition
+      if (transformRef.current) {
+        transformRef.current.style.transitionDuration = '';
+      }
+      
+      isPanningRef.current = false;
+      pendingTransformRef.current = null;
+      
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+    }
   }, []);
 
   // Check for collision between two balls
@@ -174,26 +242,9 @@ function CroquetField({
     const snapPercentageX = (snapPixelDistance / fieldWidth) * 100;
     const snapPercentageY = (snapPixelDistance / fieldHeight) * 100;
     
-    // Debug logging
-    console.log(`Snap calculation debug:`, {
-      fieldWidth,
-      fieldHeight,
-      snapPixelDistance,
-      snapPercentageX,
-      snapPercentageY,
-      directionX,
-      directionY,
-      targetX,
-      targetY,
-      placedX,
-      placedY
-    });
-    
     // Calculate snapped position maintaining the direction but using appropriate snap distances
     const snappedX = targetX + directionX * snapPercentageX;
     const snappedY = targetY + directionY * snapPercentageY;
-    
-    console.log(`Snap result:`, { snappedX, snappedY });
     
     // Keep snapped position within overall field bounds (0%-100%) but allow anywhere within field
     const boundedX = Math.max(0, Math.min(100, snappedX));
@@ -527,6 +578,7 @@ function CroquetField({
     
     if (e.touches.length === 1) {
       // Single touch - start pan
+      isPanningRef.current = true;
       setIsDragging(true);
       setLastTouch({
         x: e.touches[0].clientX,
@@ -534,6 +586,7 @@ function CroquetField({
       });
     } else if (e.touches.length === 2) {
       // Two touches - start pinch zoom
+      isPanningRef.current = true;
       setIsDragging(false);
       setLastPinchDistance(getTouchDistance(e.touches[0], e.touches[1]));
       setLastTouch({
@@ -554,11 +607,14 @@ function CroquetField({
       const deltaX = e.touches[0].clientX - lastTouch.x;
       const deltaY = e.touches[0].clientY - lastTouch.y;
       
-      setTransform(prev => ({
-        ...prev,
-        translateX: prev.translateX + deltaX / prev.scale,
-        translateY: prev.translateY + deltaY / prev.scale
-      }));
+      const currentTransform = pendingTransformRef.current || transform;
+      const newTransform = {
+        ...currentTransform,
+        translateX: currentTransform.translateX + deltaX / currentTransform.scale,
+        translateY: currentTransform.translateY + deltaY / currentTransform.scale
+      };
+      
+      scheduleTransformUpdate(newTransform);
       
       setLastTouch({
         x: e.touches[0].clientX,
@@ -569,20 +625,24 @@ function CroquetField({
       const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
       const scaleChange = currentDistance / lastPinchDistance;
       
-      setTransform(prev => ({
-        ...prev,
-        scale: Math.min(Math.max(prev.scale * scaleChange, 0.5), 3)
-      }));
+      const currentTransform = pendingTransformRef.current || transform;
+      const newTransform = {
+        ...currentTransform,
+        scale: Math.min(Math.max(currentTransform.scale * scaleChange, 0.5), 3)
+      };
+      
+      scheduleTransformUpdate(newTransform);
       
       setLastPinchDistance(currentDistance);
     }
-  }, [isDragging, lastTouch, lastPinchDistance, getTouchDistance, dragState]);
+  }, [isDragging, lastTouch, lastPinchDistance, getTouchDistance, dragState, transform, scheduleTransformUpdate]);
 
   const handleTouchEnd = useCallback(() => {
+    commitTransform();
     setIsDragging(false);
     setLastTouch(null);
     setLastPinchDistance(null);
-  }, []);
+  }, [commitTransform]);
 
   // Mouse wheel zoom
   const handleWheel = useCallback((e: React.WheelEvent) => {
@@ -590,11 +650,15 @@ function CroquetField({
     e.stopPropagation();
     const scaleChange = e.deltaY > 0 ? 0.9 : 1.1;
     
-    setTransform(prev => ({
-      ...prev,
-      scale: Math.min(Math.max(prev.scale * scaleChange, 0.5), 3)
-    }));
-  }, []);
+    const currentTransform = pendingTransformRef.current || transform;
+    const newTransform = {
+      ...currentTransform,
+      scale: Math.min(Math.max(currentTransform.scale * scaleChange, 0.5), 3)
+    };
+    
+    // Use immediate state update for wheel zoom (it's discrete, not continuous)
+    setTransform(newTransform);
+  }, [transform]);
 
   // Mouse event handlers for pan
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -617,16 +681,21 @@ function CroquetField({
   // Add global mouse events for field panning
   useEffect(() => {
     if (isDragging && !dragState) { // Only pan field if not dragging a ball
+      isPanningRef.current = true;
+      
       const handleGlobalMouseMove = (e: MouseEvent) => {
         if (lastTouch) {
           const deltaX = e.clientX - lastTouch.x;
           const deltaY = e.clientY - lastTouch.y;
           
-          setTransform(prev => ({
-            ...prev,
-            translateX: prev.translateX + deltaX / prev.scale,
-            translateY: prev.translateY + deltaY / prev.scale
-          }));
+          const currentTransform = pendingTransformRef.current || transform;
+          const newTransform = {
+            ...currentTransform,
+            translateX: currentTransform.translateX + deltaX / currentTransform.scale,
+            translateY: currentTransform.translateY + deltaY / currentTransform.scale
+          };
+          
+          scheduleTransformUpdate(newTransform);
           
           setLastTouch({
             x: e.clientX,
@@ -636,6 +705,7 @@ function CroquetField({
       };
 
       const handleGlobalMouseUp = () => {
+        commitTransform();
         setIsDragging(false);
         setLastTouch(null);
       };
@@ -648,7 +718,7 @@ function CroquetField({
         document.removeEventListener('mouseup', handleGlobalMouseUp);
       };
     }
-  }, [isDragging, lastTouch, dragState]);
+  }, [isDragging, lastTouch, dragState, transform, scheduleTransformUpdate, commitTransform]);
 
   // Add global mouse events for ball dragging
   useEffect(() => {
