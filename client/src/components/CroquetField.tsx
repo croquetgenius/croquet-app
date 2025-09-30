@@ -1,6 +1,6 @@
 import { memo, useCallback, useState, useRef, useEffect } from "react";
 import { Ball, Player, GameMode } from "@shared/schema";
-import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { ZoomIn, ZoomOut, RotateCcw, Route, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface WicketPosition {
@@ -823,6 +823,29 @@ function CroquetField({
         >
           <RotateCcw className="h-5 w-5 text-gray-700" />
         </Button>
+        
+        <div className="h-px bg-gray-300 my-1" />
+        
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={() => setShowTrails(!showTrails)}
+          className={`border-2 shadow-lg ${showTrails ? 'bg-blue-100 border-blue-400' : 'bg-white border-gray-300 hover:bg-gray-50'}`}
+          data-testid="toggle-trails"
+          title="Toggle Ball Trails"
+        >
+          <Route className={`h-5 w-5 ${showTrails ? 'text-blue-700' : 'text-gray-700'}`} />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={() => setShowMarkers(!showMarkers)}
+          className={`border-2 shadow-lg ${showMarkers ? 'bg-green-100 border-green-400' : 'bg-white border-gray-300 hover:bg-gray-50'}`}
+          data-testid="toggle-markers"
+          title="Toggle Wicket Markers"
+        >
+          <MapPin className={`h-5 w-5 ${showMarkers ? 'text-green-700' : 'text-gray-700'}`} />
+        </Button>
       </div>
       
       {/* Zoom level indicator */}
@@ -887,10 +910,69 @@ function CroquetField({
         role="img"
         aria-label="Out of bounds boundary"
       />
+
+      {showTrails && (
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none z-10"
+          style={{ overflow: 'visible' }}
+        >
+          <defs>
+            {balls.map((ball) => (
+              <linearGradient
+                key={`trail-gradient-${ball.id}`}
+                id={`trail-gradient-${ball.id}`}
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stopColor={ball.color} stopOpacity="0.3" />
+                <stop offset="100%" stopColor={ball.color} stopOpacity="1" />
+              </linearGradient>
+            ))}
+          </defs>
+          {balls.map((ball) => {
+            if (
+              !ball.isFinished &&
+              ball.positionHistory &&
+              ball.positionHistory.length > 0 &&
+              ball.x !== undefined &&
+              ball.y !== undefined
+            ) {
+              const points = [...ball.positionHistory, { x: ball.x, y: ball.y }];
+              const pathData = points
+                .map((point, index) => {
+                  const command = index === 0 ? 'M' : 'L';
+                  return `${command} ${point.x} ${point.y}`;
+                })
+                .join(' ');
+
+              return (
+                <path
+                  key={`trail-${ball.id}`}
+                  d={pathData}
+                  stroke={`url(#trail-gradient-${ball.id})`}
+                  strokeWidth="2.5"
+                  strokeDasharray="4 3"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            }
+            return null;
+          })}
+        </svg>
+      )}
       
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
         const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
+        
+        const markerBallData = [
+          { color: '#3B82F6', name: 'Blue', id: balls[0]?.id },
+          { color: '#EF4444', name: 'Red', id: balls[1]?.id },
+          { color: '#1F2937', name: 'Black', id: balls[2]?.id },
+          { color: '#EAB308', name: 'Yellow', id: balls[3]?.id },
+        ];
         
         return (
           <div
@@ -901,6 +983,55 @@ function CroquetField({
               top: `${item.y}%`,
             }}
           >
+            {showMarkers && item.type === "wicket" && (
+              <div
+                className="absolute flex flex-col gap-1"
+                style={{
+                  left: '-20px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                }}
+              >
+                {markerBallData.map((markerBall, index) => {
+                  const ball = balls.find(b => b.id === markerBall.id);
+                  if (!ball) return null;
+
+                  const isCleared = ball.wicket > item.wicket;
+                  const isTarget = ball.wicket === item.wicket;
+                  const isNotCleared = ball.wicket < item.wicket;
+
+                  let circleClasses = 'w-2 h-2 rounded-full cursor-pointer transition-all duration-200';
+                  let circleStyle: React.CSSProperties = {
+                    backgroundColor: markerBall.color,
+                  };
+
+                  if (isNotCleared) {
+                    circleClasses += ' opacity-30';
+                  } else if (isTarget) {
+                    circleClasses += ' wicket-glow-animation';
+                    circleStyle.color = markerBall.color;
+                  } else if (isCleared) {
+                    circleClasses += ' opacity-100';
+                  }
+
+                  return (
+                    <button
+                      key={`${markerBall.name}-${item.wicket}`}
+                      className={circleClasses}
+                      style={circleStyle}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBallWicketClick(markerBall.id, item.wicket);
+                      }}
+                      disabled={!isInteractive}
+                      data-testid={`wicket-marker-${item.wicket}-${markerBall.name.toLowerCase()}`}
+                      title={`${markerBall.name} ball - Wicket ${item.wicket}${isTarget ? ' (Current)' : isCleared ? ' (Cleared)' : ''}`}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
             {/* Wicket or stake */}
             {item.type === "wicket" ? (
               <div
