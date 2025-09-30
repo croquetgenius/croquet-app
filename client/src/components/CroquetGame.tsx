@@ -23,6 +23,7 @@ interface CreateMatchRequest {
 }
 import { useCroquetData } from "@/hooks/useCroquetData";
 import CroquetField from "./CroquetField";
+import CroquetField6Wicket from "./CroquetField6Wicket";
 import PlayerCard from "./PlayerCard";
 import GameControls from "./GameControls";
 import MatchShare from "./MatchShare";
@@ -825,26 +826,48 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
           <TabsContent value="field" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>9-Wicket Croquet Field</CardTitle>
+                <CardTitle>
+                  {matchContext.game.fieldType === "6-wicket" ? "6-Wicket Croquet Field" : "9-Wicket Croquet Field"}
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                <CroquetField
-                  players={matchContext.game.players}
-                  balls={matchContext.game.balls || []}
-                  gameMode={matchContext.game.mode}
-                  currentBallId={currentBallId}
-                  wicketLayout={matchContext.game.wicketLayout}
-                  onBallWicketClick={(ballId: string, wicketNumber: number) => {
-                    if (currentBall && matchContext.game.status === "playing" && wicketNumber > currentBall.wicket) {
-                      setBallWicket(ballId, wicketNumber);
-                      console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
-                    }
-                  }}
-                  onBallPositionUpdate={(ballId: string, x: number, y: number) => {
-                    setBallPosition(ballId, x, y);
-                  }}
-                  isInteractive={matchContext.game.status === "playing"}
-                />
+                {matchContext.game.fieldType === "6-wicket" ? (
+                  <CroquetField6Wicket
+                    players={matchContext.game.players}
+                    balls={matchContext.game.balls || []}
+                    gameMode={matchContext.game.mode}
+                    currentBallId={currentBallId}
+                    wicketLayout={matchContext.game.wicketLayout}
+                    onBallWicketClick={(ballId: string, wicketNumber: number) => {
+                      if (currentBall && matchContext.game.status === "playing" && wicketNumber > currentBall.wicket) {
+                        setBallWicket(ballId, wicketNumber);
+                        console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
+                      }
+                    }}
+                    onBallPositionUpdate={(ballId: string, x: number, y: number) => {
+                      setBallPosition(ballId, x, y);
+                    }}
+                    isInteractive={matchContext.game.status === "playing"}
+                  />
+                ) : (
+                  <CroquetField
+                    players={matchContext.game.players}
+                    balls={matchContext.game.balls || []}
+                    gameMode={matchContext.game.mode}
+                    currentBallId={currentBallId}
+                    wicketLayout={matchContext.game.wicketLayout}
+                    onBallWicketClick={(ballId: string, wicketNumber: number) => {
+                      if (currentBall && matchContext.game.status === "playing" && wicketNumber > currentBall.wicket) {
+                        setBallWicket(ballId, wicketNumber);
+                        console.log(`Advanced ball ${currentBall.colorName} to wicket ${wicketNumber}`);
+                      }
+                    }}
+                    onBallPositionUpdate={(ballId: string, x: number, y: number) => {
+                      setBallPosition(ballId, x, y);
+                    }}
+                    isInteractive={matchContext.game.status === "playing"}
+                  />
+                )}
               </CardContent>
             </Card>
           </TabsContent>
