@@ -78,11 +78,12 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   
   // New match setup state
   const [gameMode, setGameMode] = useState<GameMode>("singles");
-  const [fieldType, setFieldType] = useState<FieldType>("9-wicket");
+  const [fieldType, setFieldType] = useState<FieldType>("6-wicket");
   const [singlesPlayers, setSinglesPlayers] = useState<[string, string]>(["", ""]);
   const [doublesPlayers, setDoublesPlayers] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["Team A", "Team B"]);
   const [teamColorPreference, setTeamColorPreference] = useState<TeamColorPreference>(TEAM_COLOR_PREFERENCES.STANDARD);
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1);
 
   // Temporary alias to restore type safety during refactoring
   const matchContext = currentMatch;
@@ -127,11 +128,13 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   const openNewMatchDialog = () => {
     // Reset all new match state
     setGameMode("singles");
+    setFieldType("6-wicket");
     setSinglesPlayers(["", ""]);
     setDoublesPlayers(["", "", "", ""]);
     setTeamNames(["Team A", "Team B"]);
     setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD);
     setNewPlayerName("");
+    setWizardStep(1);
     setNewMatchDialogOpen(true);
   };
 
@@ -165,11 +168,13 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
   // Function to reset new match dialog
   const resetNewMatchDialog = () => {
     setGameMode("singles");
+    setFieldType("6-wicket");
     setSinglesPlayers(["", ""]);
     setDoublesPlayers(["", "", "", ""]);
     setTeamNames(["Team A", "Team B"]);
     setTeamColorPreference(TEAM_COLOR_PREFERENCES.STANDARD);
     setNewPlayerName("");
+    setWizardStep(1);
     setNewMatchDialogOpen(false);
   };
 
@@ -1155,53 +1160,61 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
             <DialogHeader>
               <DialogTitle>Create New Match</DialogTitle>
               <DialogDescription>
-                Choose your game mode and enter player names for your croquet matchContext.
+                {wizardStep === 1 
+                  ? "Step 1 of 2: Choose your game settings"
+                  : "Step 2 of 2: Enter player information"
+                }
               </DialogDescription>
             </DialogHeader>
             
             <div className="space-y-6">
-              {/* Game Mode Selection */}
-              <div className="space-y-3">
-                <div className="text-sm font-medium">Game Mode</div>
-                <Select value={gameMode} onValueChange={(value: GameMode) => setGameMode(value)}>
-                  <SelectTrigger data-testid="select-game-mode">
-                    <SelectValue placeholder="Select game mode" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="singles">Singles (2 players, 2 balls each)</SelectItem>
-                    <SelectItem value="doubles">Doubles (4 players, 1 ball each, 2 teams)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <div className="text-xs text-muted-foreground">
-                  {gameMode === "singles" 
-                    ? "Traditional singles play with two players, each controlling two balls (Blue/Red and Black/Yellow)"
-                    : "Team play with four players in two teams, each player controlling one ball"
-                  }
-                </div>
-              </div>
+              {/* Step 1: Game Settings */}
+              {wizardStep === 1 && (
+                <>
+                  {/* Game Mode Selection */}
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium">Game Mode</div>
+                    <Select value={gameMode} onValueChange={(value: GameMode) => setGameMode(value)}>
+                      <SelectTrigger data-testid="select-game-mode">
+                        <SelectValue placeholder="Select game mode" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="singles">Singles (2 players, 2 balls each)</SelectItem>
+                        <SelectItem value="doubles">Doubles (4 players, 1 ball each, 2 teams)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="text-xs text-muted-foreground">
+                      {gameMode === "singles" 
+                        ? "Traditional singles play with two players, each controlling two balls (Blue/Red and Black/Yellow)"
+                        : "Team play with four players in two teams, each player controlling one ball"
+                      }
+                    </div>
+                  </div>
 
-              {/* Field Type Selection */}
-              <div className="space-y-3">
-                <div className="text-sm font-medium">Field Type</div>
-                <Select value={fieldType} onValueChange={(value: FieldType) => setFieldType(value)}>
-                  <SelectTrigger data-testid="select-field-type">
-                    <SelectValue placeholder="Select field type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="9-wicket">9-Wicket (Standard USCA)</SelectItem>
-                    <SelectItem value="6-wicket">6-Wicket (84×105 field)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <div className="text-xs text-muted-foreground">
-                  {fieldType === "9-wicket" 
-                    ? "Standard 9-wicket double diamond layout with start and turning stakes"
-                    : "6-wicket layout with center stake and 84×105 field dimensions"
-                  }
-                </div>
-              </div>
+                  {/* Field Type Selection */}
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium">Field Type</div>
+                    <Select value={fieldType} onValueChange={(value: FieldType) => setFieldType(value)}>
+                      <SelectTrigger data-testid="select-field-type">
+                        <SelectValue placeholder="Select field type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="9-wicket">9-Wicket (Standard USCA)</SelectItem>
+                        <SelectItem value="6-wicket">6-Wicket (84×105 field)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="text-xs text-muted-foreground">
+                      {fieldType === "9-wicket" 
+                        ? "Standard 9-wicket double diamond layout with start and turning stakes"
+                        : "6-wicket layout with center stake and 84×105 field dimensions"
+                      }
+                    </div>
+                  </div>
+                </>
+              )}
 
-              {/* Player Setup for Singles */}
-              {gameMode === "singles" && (
+              {/* Step 2: Player Setup */}
+              {wizardStep === 2 && gameMode === "singles" && (
                 <div className="space-y-3">
                   <div className="text-sm font-medium">Player Names</div>
                   <div className="space-y-2">
@@ -1356,8 +1369,8 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
                 </div>
               )}
 
-              {/* Player Setup for Doubles */}
-              {gameMode === "doubles" && (
+              {/* Step 2: Player Setup for Doubles */}
+              {wizardStep === 2 && gameMode === "doubles" && (
                 <div className="space-y-4">
                   <div className="space-y-3">
                     <div className="text-sm font-medium">Team Names</div>
@@ -1418,28 +1431,50 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
                 </div>
               )}
 
-              {/* Action Buttons */}
+              {/* Wizard Navigation Buttons */}
               <div className="flex gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  onClick={resetNewMatchDialog}
-                  className="flex-1"
-                  data-testid="button-cancel-new-match"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={createMatchWithPlayers}
-                  className="flex-1"
-                  data-testid="button-create-new-match"
-                  disabled={
-                    gameMode === "singles" 
-                      ? !singlesPlayers[0].trim() || !singlesPlayers[1].trim()
-                      : !doublesPlayers.every(name => name.trim())
-                  }
-                >
-                  Create Match
-                </Button>
+                {wizardStep === 1 ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={resetNewMatchDialog}
+                      className="flex-1"
+                      data-testid="button-cancel-new-match"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={() => setWizardStep(2)}
+                      className="flex-1"
+                      data-testid="button-next-step"
+                    >
+                      Next
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => setWizardStep(1)}
+                      className="flex-1"
+                      data-testid="button-back-step"
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      onClick={createMatchWithPlayers}
+                      className="flex-1"
+                      data-testid="button-create-new-match"
+                      disabled={
+                        gameMode === "singles" 
+                          ? !singlesPlayers[0].trim() || !singlesPlayers[1].trim()
+                          : !doublesPlayers.every(name => name.trim())
+                      }
+                    >
+                      Create Match
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </DialogContent>
