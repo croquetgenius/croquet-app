@@ -110,6 +110,10 @@ function CroquetField({
 
   // State for collision animation
   const [collisionAnimation, setCollisionAnimation] = useState<{ballIds: [string, string], x: number, y: number} | null>(null);
+  
+  // Toggle states for ball trails and wicket markers
+  const [showTrails, setShowTrails] = useState(false);
+  const [showMarkers, setShowMarkers] = useState(false);
 
   // Ball selection for positioning (legacy - keeping for backward compatibility)
   const handleBallSelect = useCallback((ballId: string) => {

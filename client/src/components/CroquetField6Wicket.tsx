@@ -102,6 +102,10 @@ function CroquetField6Wicket({
   }, [balls]);
 
   const [collisionAnimation, setCollisionAnimation] = useState<{ballIds: [string, string], x: number, y: number} | null>(null);
+  
+  // Toggle states for ball trails and wicket markers
+  const [showTrails, setShowTrails] = useState(false);
+  const [showMarkers, setShowMarkers] = useState(false);
 
   const handleBallSelect = useCallback((ballId: string) => {
     if (isInteractive && !dragState) {
