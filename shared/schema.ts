@@ -161,6 +161,11 @@ export const ballSchema = z.object({
   // Optional precise positioning on field (percentage coordinates)
   x: z.number().min(0).max(100).optional(), // X position on field (0-100%)
   y: z.number().min(0).max(100).optional(), // Y position on field (0-100%)
+  // Position history for ball trails (stores last 2 positions)
+  positionHistory: z.array(z.object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100)
+  })).default([]),
 });
 
 // Team entity for doubles mode

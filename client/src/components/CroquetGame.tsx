@@ -451,9 +451,21 @@ export default function CroquetGame({ initialMatchId }: CroquetGameProps) {
     const currentBall = ballsById[ballId];
     if (!currentBall) return;
     
+    // Update position history - store current position before updating to new one
+    const newPositionHistory = currentBall.positionHistory || [];
+    if (currentBall.x !== undefined && currentBall.y !== undefined) {
+      // Add current position to history
+      newPositionHistory.push({ x: currentBall.x, y: currentBall.y });
+      // Keep only last 2 positions for trail rendering
+      if (newPositionHistory.length > 2) {
+        newPositionHistory.shift();
+      }
+    }
+    
     const updatedBalls = updateSingleBall(ballId, {
       x: x,
-      y: y
+      y: y,
+      positionHistory: newPositionHistory
     });
     
     const updatedGame = {
