@@ -574,10 +574,10 @@ export const FIELD_CONFIGS = {
   "9-wicket": {
     layout: STANDARD_9_WICKET_LAYOUT,
     dimensions: {
-      width: 100, // Normalized coordinates
-      height: 100,
-      boundaryWidth: 100,
-      boundaryHeight: 100,
+      width: 84, // Standard 9-wicket court: 84 feet wide
+      height: 105, // Standard 9-wicket court: 105 feet long
+      boundaryWidth: 84,
+      boundaryHeight: 105,
     },
     maxWicket: 9,
   },

@@ -370,8 +370,9 @@ function CroquetField({
     const { ballId, previewPos, snapTarget } = dragState;
     const ball = balls.find(b => b.id === ballId);
     
-    // Update ball position
-    onBallPositionUpdate(ballId, previewPos.x, previewPos.y);
+    // Convert visible area coordinates to boundary coordinates before storing
+    const boundaryPos = inverseTransformPosition(previewPos.x, previewPos.y);
+    onBallPositionUpdate(ballId, boundaryPos.x, boundaryPos.y);
     
     // If collision detected, trigger explosion animation
     if (snapTarget) {
@@ -468,8 +469,9 @@ function CroquetField({
     const { ballId, previewPos, snapTarget } = dragState;
     const ball = balls.find(b => b.id === ballId);
     
-    // Update ball position
-    onBallPositionUpdate(ballId, previewPos.x, previewPos.y);
+    // Convert visible area coordinates to boundary coordinates before storing
+    const boundaryPos = inverseTransformPosition(previewPos.x, previewPos.y);
+    onBallPositionUpdate(ballId, boundaryPos.x, boundaryPos.y);
     
     // If collision detected, trigger explosion animation
     if (snapTarget) {
@@ -530,8 +532,9 @@ function CroquetField({
       }
     }
 
-    // Update ball position
-    onBallPositionUpdate(selectedBallId, finalX, finalY);
+    // Convert visible area coordinates to boundary coordinates before storing
+    const boundaryPos = inverseTransformPosition(finalX, finalY);
+    onBallPositionUpdate(selectedBallId, boundaryPos.x, boundaryPos.y);
 
     // If collision detected, trigger explosion animation
     if (collisionDetected && targetBall) {
@@ -787,16 +790,88 @@ function CroquetField({
     }
   }, [dragState?.isDragging, handleBallTouchMove, handleBallTouchEnd]);
 
-  // Calculate aspect ratio based on field dimensions
+  // Calculate aspect ratio and boundary positions based on field dimensions
   const aspectRatio = fieldDimensions 
     ? `${fieldDimensions.width}/${fieldDimensions.height}`
     : "2/3";
   
+  // Calculate padding-bottom percentage for aspect ratio (more reliable than CSS aspect-ratio property)
+  const paddingBottomPercent = fieldDimensions
+    ? (fieldDimensions.height / fieldDimensions.width * 100)
+    : (3 / 2 * 100); // default 2:3 ratio
+  
+  
+  // Calculate boundary position as percentage of visible area
+  const boundaryStyle = fieldDimensions ? {
+    left: `${(fieldDimensions.width - fieldDimensions.boundaryWidth) / 2 / fieldDimensions.width * 100}%`,
+    top: `${(fieldDimensions.height - fieldDimensions.boundaryHeight) / 2 / fieldDimensions.height * 100}%`,
+    width: `${fieldDimensions.boundaryWidth / fieldDimensions.width * 100}%`,
+    height: `${fieldDimensions.boundaryHeight / fieldDimensions.height * 100}%`,
+  } : {
+    left: '25%',
+    top: '0%',
+    width: '50%',
+    height: '100%',
+  };
+  
+  // Transform wicket positions from boundary coordinates to visible area coordinates
+  const transformWicketPosition = (x: number, y: number) => {
+    if (!fieldDimensions) return { x, y };
+    
+    const marginX = (fieldDimensions.width - fieldDimensions.boundaryWidth) / 2;
+    const marginY = (fieldDimensions.height - fieldDimensions.boundaryHeight) / 2;
+    
+    // Convert from boundary percentage to visible area percentage
+    const visibleX = (x / 100 * fieldDimensions.boundaryWidth + marginX) / fieldDimensions.width * 100;
+    const visibleY = (y / 100 * fieldDimensions.boundaryHeight + marginY) / fieldDimensions.height * 100;
+    
+    return { x: visibleX, y: visibleY };
+  };
+  
+  // Inverse transform: convert visible area coordinates back to boundary coordinates
+  const inverseTransformPosition = (visibleX: number, visibleY: number) => {
+    if (!fieldDimensions) return { x: visibleX, y: visibleY };
+    
+    const marginX = (fieldDimensions.width - fieldDimensions.boundaryWidth) / 2;
+    const marginY = (fieldDimensions.height - fieldDimensions.boundaryHeight) / 2;
+    
+    // Convert from visible area percentage to boundary percentage
+    const boundaryX = (visibleX / 100 * fieldDimensions.width - marginX) / fieldDimensions.boundaryWidth * 100;
+    const boundaryY = (visibleY / 100 * fieldDimensions.height - marginY) / fieldDimensions.height * 100;
+    
+    return { x: boundaryX, y: boundaryY };
+  };
+  
+  // Calculate maxWidth from viewport height to keep field on screen while preserving aspect ratio
+  const maxWidthFromHeight = fieldDimensions 
+    ? `calc(90vh * ${fieldDimensions.width} / ${fieldDimensions.height})`
+    : 'calc(90vh * 2 / 3)';
+
+  // Debug logging
+  console.log('[CroquetField] Rendering with dimensions:', {
+    fieldDimensions,
+    paddingBottomPercent,
+    maxWidthFromHeight,
+    gameMode
+  });
+
   return (
     <div 
-      className="relative w-full max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden"
-      style={{ aspectRatio }}
+      className="w-full"
+      style={{ 
+        maxWidth: maxWidthFromHeight,
+        margin: '0 auto'
+      }}
     >
+      <div 
+        className="relative w-full bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden"
+        style={{ 
+          paddingBottom: `${paddingBottomPercent}%`,
+          height: 0
+        }}
+        data-testid="field-container"
+      >
+        <div className="absolute inset-0 w-full h-full">
       {/* Zoom Controls */}
       <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
@@ -869,26 +944,10 @@ function CroquetField({
           onClick={handleFieldClick}
         >
           <div className="relative w-full h-full">
-      {/* Field boundary - 5 units larger than out of bounds line */}
-      <div 
-        className="absolute border border-croquet-boundary/50 rounded-md"
-        style={{
-          left: '20%',
-          top: '-5%',
-          width: '60%',
-          height: '110%'
-        }}
-      />
-      
-      {/* Out of bounds line - 10 units from stakes and leftmost/rightmost wickets */}
+      {/* Out of bounds boundary - marks the playing area */}
       <div 
         className="absolute border-2 border-red-500/80 rounded-sm"
-        style={{
-          left: '25%',
-          top: '0%', 
-          width: '50%',
-          height: '100%',
-        }}
+        style={boundaryStyle}
         title="Out of bounds area"
         role="img"
         aria-label="Out of bounds boundary"
@@ -897,14 +956,15 @@ function CroquetField({
       {/* Wickets and Stakes */}
       {wicketLayout.map((item) => {
         const ballsAtWicket = item.type === "wicket" ? getBallsAtWicket(item.wicket) : [];
+        const transformedPos = transformWicketPosition(item.x, item.y);
         
         return (
           <div
             key={`${item.type}-${item.wicket}`}
             className="absolute transform -translate-x-1/2 -translate-y-1/2"
             style={{
-              left: `${item.x}%`,
-              top: `${item.y}%`,
+              left: `${transformedPos.x}%`,
+              top: `${transformedPos.y}%`,
             }}
           >
             {/* Wicket or stake */}
@@ -1047,6 +1107,7 @@ function CroquetField({
         const player = players.find(p => p.ballIds.includes(ball.id));
         const isCurrentBall = ball.id === currentBallId;
         const isSelectedBall = ball.id === selectedBallId;
+        const transformedBallPos = transformWicketPosition(ball.x!, ball.y!);
         
         return (
           <button
@@ -1060,8 +1121,8 @@ function CroquetField({
             `}
             style={{
               backgroundColor: ball.color,
-              left: `${ball.x}%`,
-              top: `${ball.y}%`,
+              left: `${transformedBallPos.x}%`,
+              top: `${transformedBallPos.y}%`,
             }}
             onMouseDown={(e) => {
               if (e.button === 0) { // Left mouse button only
@@ -1176,7 +1237,8 @@ function CroquetField({
           </div>
         </div>
       )}
-      
+              </div>
+            </div>
           </div>
         </div>
       </div>
