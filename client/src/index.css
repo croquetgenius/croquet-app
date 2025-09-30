@@ -353,4 +353,19 @@
   .animation-delay-200 {
     animation-delay: 200ms;
   }
+
+  @keyframes wicket-glow {
+    0%, 100% {
+      box-shadow: 0 0 4px 2px currentColor;
+      opacity: 1;
+    }
+    50% {
+      box-shadow: 0 0 8px 4px currentColor;
+      opacity: 0.8;
+    }
+  }
+
+  .wicket-glow-animation {
+    animation: wicket-glow 1.5s ease-in-out infinite;
+  }
 }
