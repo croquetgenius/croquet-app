@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
-import { Match, GameMode, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
+import { Match, GameMode, FieldType, STANDARD_9_WICKET_LAYOUT } from '@shared/schema';
 import { useAuth } from './useAuth';
 
 // API request types
 interface CreateMatchRequest {
   mode: GameMode;
+  fieldType?: FieldType;
   playerNames: string[];
   teamNames?: string[];
   isShared?: boolean;
@@ -52,6 +53,7 @@ export function useCroquetData(): NormalizedMatchData & CroquetMutations {
     game: {
       id: "default-game", 
       mode: "singles",
+      fieldType: "9-wicket",
       players: [],
       balls: [],
       turnOrder: [],

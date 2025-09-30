@@ -5,6 +5,7 @@ import {
   type Team,
   type Player,
   type GameMode,
+  type FieldType,
   type InsertMatch, 
   type InsertGame,
   type User,
@@ -19,6 +20,7 @@ import {
   SINGLES_BALL_SETUP,
   DOUBLES_BALL_SETUP,
   STANDARD_9_WICKET_LAYOUT,
+  STANDARD_6_WICKET_LAYOUT,
   TEAM_COLOR_PREFERENCES,
   getBallSetupForPreference,
   users,
@@ -41,8 +43,8 @@ export interface IStorage {
   getAllMatches(): Promise<Match[]>;
   
   // Game mode helpers
-  createSinglesGame(playerNames: [string, string], teamColorPreference?: TeamColorPreference): Game;
-  createDoublesGame(playerNames: [string, string, string, string], teamNames?: [string, string]): Game;
+  createSinglesGame(playerNames: [string, string], teamColorPreference?: TeamColorPreference, fieldType?: FieldType): Game;
+  createDoublesGame(playerNames: [string, string, string, string], teamNames?: [string, string], fieldType?: FieldType): Game;
   
   // Match history operations
   getUserMatches(userId: string): Promise<Match[]>;
@@ -70,7 +72,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Create a Singles game (2 players, 2 balls each)
-  createSinglesGame(playerNames: [string, string], teamColorPreference: TeamColorPreference = TEAM_COLOR_PREFERENCES.STANDARD): Game {
+  createSinglesGame(playerNames: [string, string], teamColorPreference: TeamColorPreference = TEAM_COLOR_PREFERENCES.STANDARD, fieldType: FieldType = "9-wicket"): Game {
     const gameId = randomUUID();
     const playerIds = [randomUUID(), randomUUID()];
     const ballIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -108,6 +110,7 @@ export class DatabaseStorage implements IStorage {
     const game = {
       id: gameId,
       mode: "singles" as GameMode,
+      fieldType,
       players,
       balls,
       teams: undefined, // No teams in singles
@@ -115,14 +118,14 @@ export class DatabaseStorage implements IStorage {
       turnOrder,
       status: "setup" as const,
       createdAt: new Date(),
-      wicketLayout: STANDARD_9_WICKET_LAYOUT
+      wicketLayout: fieldType === "6-wicket" ? STANDARD_6_WICKET_LAYOUT : STANDARD_9_WICKET_LAYOUT
     };
     
     return game;
   }
 
   // Create a Doubles game (4 players, 1 ball each, 2 teams)
-  createDoublesGame(playerNames: [string, string, string, string], teamNames: [string, string] = ["Team A", "Team B"]): Game {
+  createDoublesGame(playerNames: [string, string, string, string], teamNames: [string, string] = ["Team A", "Team B"], fieldType: FieldType = "9-wicket"): Game {
     const gameId = randomUUID();
     const playerIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const ballIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -162,6 +165,7 @@ export class DatabaseStorage implements IStorage {
     return {
       id: gameId,
       mode: "doubles" as GameMode,
+      fieldType,
       players,
       balls,
       teams,
@@ -169,7 +173,7 @@ export class DatabaseStorage implements IStorage {
       turnOrder,
       status: "setup" as const,
       createdAt: new Date(),
-      wicketLayout: STANDARD_9_WICKET_LAYOUT
+      wicketLayout: fieldType === "6-wicket" ? STANDARD_6_WICKET_LAYOUT : STANDARD_9_WICKET_LAYOUT
     };
   }
 
