@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a modern web application for scoring 9-wicket croquet games, built with React, TypeScript, and Express. The app provides an intuitive interface for tracking player progress through the standard USCA 9-wicket course layout, managing deadness states between players, and sharing live game updates with spectators. It features a mobile-first design inspired by sports scoring apps like ESPN, with a clean visual field map showing wicket positions and real-time game state.
+This is a modern web application for scoring croquet games (both 9-wicket and 6-wicket), built with React, TypeScript, and Express. The app provides an intuitive interface for tracking player progress through either the standard USCA 9-wicket course layout or the international 6-wicket layout, managing deadness states between players, and sharing live game updates with spectators. It features a mobile-first design inspired by sports scoring apps like ESPN, with clean visual field maps showing wicket positions and real-time game state.
 
 ## User Preferences
 
@@ -30,16 +30,19 @@ The server uses Express.js with TypeScript in ESM module format:
 ### Data Model Design
 The application centers around two main entities:
 
-- **Game**: Contains players, current turn state, wicket layout, and game status
+- **Game**: Contains players, current turn state, field type, wicket layout, and game status
 - **Match**: Wraps a game with sharing capabilities, spectator count, and optional share codes
 - **Player**: Tracks name, color, current wicket position, completion status, and deadness relationships
 
-The 9-wicket layout follows USCA standards with a double-diamond configuration and precise coordinate positioning for the visual field map.
+The app supports two field types:
+- **9-wicket**: USCA standard layout with double-diamond configuration on a 100×100 field
+- **6-wicket**: International layout with 4 corner wickets and 2 centered wickets on an 84×105 field
 
 ### Component Architecture
 Key UI components include:
 
-- **CroquetField**: Interactive SVG-based field visualization with clickable wickets
+- **CroquetField**: Interactive SVG-based field visualization for 9-wicket games with clickable wickets
+- **CroquetField6Wicket**: Separate interactive SVG-based field visualization for 6-wicket games with 84×105 dimensions
 - **PlayerCard**: Player status display with action buttons for wicket advancement and deadness management
 - **GameControls**: Turn management and game state controls
 - **MatchShare**: Dialog for generating and managing spectator share codes
