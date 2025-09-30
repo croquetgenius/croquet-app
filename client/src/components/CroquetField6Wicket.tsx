@@ -693,7 +693,7 @@ function CroquetField6Wicket({
   }, [dragState?.isDragging, handleBallTouchMove, handleBallTouchEnd]);
 
   return (
-    <div className="relative w-full aspect-[84/105] max-h-[90vh] bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
+    <div className="relative w-full aspect-[84/105] max-w-[600px] max-h-[90vh] mx-auto bg-croquet-field/20 border-2 border-croquet-boundary rounded-lg overflow-hidden">
       <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
           size="icon"
